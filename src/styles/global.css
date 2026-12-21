@@ -376,6 +376,10 @@ ul {
   overflow: visible;
   transform: translate(-50%, -50%) rotate(-4deg);
   pointer-events: none;
+  /* The ribbon text moves every frame. Without this, Chrome can pick it as
+     the scroll-anchor node and keep "correcting" the scroll position by a
+     pixel each frame, which makes the whole hero gallery shake. */
+  overflow-anchor: none;
 }
 .hero__ticker text {
   font-family: var(--font-display);
