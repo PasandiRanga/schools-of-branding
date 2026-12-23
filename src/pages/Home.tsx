@@ -1,5 +1,4 @@
 import Hero from "../components/Hero";
-import Marquee from "../components/Marquee";
 import {
   Programmes,
   About,
@@ -17,7 +16,6 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <Marquee />
       <Programmes />
       <About />
       <HowItWorks />

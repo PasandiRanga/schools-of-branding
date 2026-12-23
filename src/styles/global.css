@@ -23,6 +23,11 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
+/* Full-bleed decorations (e.g. the hero cloud strip uses 100vw, which
+   includes the scrollbar) must not create a sideways scroll. */
+main {
+  overflow-x: clip;
+}
 img,
 svg {
   display: block;
@@ -67,27 +72,6 @@ ul {
 .section--band {
   background: var(--paper-2);
 }
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--fs-eyebrow);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--blue-ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--r-pill);
-  box-shadow: var(--shadow-sm);
-}
-.eyebrow .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--yellow);
-}
 .section-head {
   max-width: 640px;
 }
@@ -97,7 +81,6 @@ ul {
 }
 .section-head h2 {
   font-size: var(--fs-h2);
-  margin-top: 1.1rem;
 }
 .section-head p {
   margin-top: 1.1rem;
@@ -252,6 +235,12 @@ ul {
 .nav__login {
   font-weight: 700;
   color: var(--ink);
+  white-space: nowrap;
+}
+@media (max-width: 1140px) {
+  .nav__links {
+    gap: 1.3rem;
+  }
 }
 .nav__toggle {
   display: none;
@@ -326,9 +315,11 @@ ul {
   content: "";
   position: absolute;
   z-index: -1;
-  right: 0;
+  /* .hero is also a .container (max-width), so stretch the cloud strip
+     past it to the full viewport width. body has overflow-x: hidden. */
+  right: calc(50% - 50vw);
   bottom: 0;
-  left: 0;
+  left: calc(50% - 50vw);
   height: 76px;
   background: url("/brand/hero-wave.svg") center top / 1248px auto repeat-x;
   pointer-events: none;
@@ -339,7 +330,7 @@ ul {
 }
 .hero__title {
   font-size: var(--fs-display);
-  margin: 1.4rem auto 0;
+  margin: 0 auto;
   max-width: 20ch;
   line-height: 0.98;
 }

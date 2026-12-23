@@ -7,11 +7,10 @@ import ContactCTA from "../components/ContactCTA";
 export default function Mentors() {
   return (
     <>
-      <PageHeader
-        eyebrow="The people"
+      <PageHeader
         title="Meet your"
         highlight="mentors"
-        sub="Working designers, marketers and founders who teach from real experience — led by our co-founders, Janidu Chandrasekara and Hansana Janinda."
+        sub="Working designers, marketers and founders who teach from real experience, led by our co-founders, Janidu Chandrasekara and Hansana Janinda."
       >
         <Link to="/programmes" className="btn btn-primary">
           See what they teach

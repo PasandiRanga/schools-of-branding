@@ -1,18 +1,14 @@
 type Props = {
-  eyebrow: string;
   title: string;
   highlight?: string;
   sub?: string;
   children?: React.ReactNode;
 };
 
-export default function PageHeader({ eyebrow, title, highlight, sub, children }: Props) {
+export default function PageHeader({ title, highlight, sub, children }: Props) {
   return (
     <section className="pagehead">
       <div className="container pagehead__inner">
-        <span className="eyebrow reveal">
-          <span className="dot" /> {eyebrow}
-        </span>
         <h1 className="pagehead__title reveal" data-delay="60">
           {title}
           {highlight && (

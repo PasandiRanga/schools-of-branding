@@ -7,11 +7,10 @@ import ContactCTA from "../components/ContactCTA";
 export default function About() {
   return (
     <>
-      <PageHeader
-        eyebrow="About us"
+      <PageHeader
         title="A school for"
         highlight="real founders"
-        sub="Schools of Branding is an institute built on practical workshops — teaching budding entrepreneurs the craft of building brands people remember."
+        sub="Schools of Branding is an institute built on practical workshops, teaching budding entrepreneurs the craft of building brands people remember."
       >
         <Link to="/programmes" className="btn btn-primary">
           Explore programmes

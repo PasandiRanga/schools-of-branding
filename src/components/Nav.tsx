@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { NAV_LINKS } from "../data/content";
+import { useAuth } from "../lib/auth";
 
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, isAdmin, signOut } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -17,6 +20,12 @@ export default function Nav() {
 
   // close the mobile menu whenever the route changes
   useEffect(() => setOpen(false), [pathname]);
+
+  // leave protected pages first, so their login guard doesn't fire on sign-out
+  const logout = () => {
+    navigate("/");
+    signOut();
+  };
 
   return (
     <header className={`nav ${scrolled ? "scrolled" : ""}`}>
@@ -39,12 +48,27 @@ export default function Nav() {
         </nav>
 
         <div className="nav__actions">
-          <a href="#login" className="nav__login">
-            Log in
-          </a>
-          <a href="#signup" className="btn btn-primary btn-sm">
-            Create account
-          </a>
+          {user ? (
+            <>
+              {isAdmin && (
+                <Link to="/admin" className="nav__login">
+                  Admin
+                </Link>
+              )}
+              <Link to="/account" className="btn btn-primary btn-sm">
+                My tickets
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="nav__login">
+                Log in
+              </Link>
+              <Link to="/signup" className="btn btn-primary btn-sm">
+                Create account
+              </Link>
+            </>
+          )}
           <button
             className="nav__toggle"
             aria-label="Toggle menu"
@@ -67,10 +91,24 @@ export default function Nav() {
             {l.label}
           </NavLink>
         ))}
-        <a href="#login">Log in</a>
-        <a href="#signup" className="btn btn-primary">
-          Create account
-        </a>
+        {user ? (
+          <>
+            {isAdmin && <Link to="/admin">Admin</Link>}
+            <button type="button" onClick={logout} className="linklike-plain" style={{ textAlign: "left" }}>
+              Log out
+            </button>
+            <Link to="/account" className="btn btn-primary">
+              My tickets
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link to="/login">Log in</Link>
+            <Link to="/signup" className="btn btn-primary">
+              Create account
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );

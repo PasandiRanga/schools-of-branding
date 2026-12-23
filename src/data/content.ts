@@ -13,6 +13,24 @@ export const NAV_LINKS = [
   { label: "Contact", to: "/contact" },
 ];
 
+/* Social media pages. Paste the full link (https://…) to show an icon in the footer;
+   leave a link empty to hide that icon. */
+export const SOCIAL_LINKS = {
+  instagram: "",
+  facebook: "",
+  linkedin: "",
+  youtube: "",
+  tiktok: "",
+};
+
+/* Public contact details, also used on the policy pages. */
+export const BUSINESS = {
+  name: "Schools of Branding",
+  email: "hello@schoolsofbranding.com",
+  phone: "", // e.g. "+94 77 123 4567"
+  address: "", // e.g. "No. 1, Example Road, Colombo 03, Sri Lanka"
+};
+
 export const MARQUEE = [
   "Brand Strategy",
   "Marketing Foundations",
@@ -35,7 +53,7 @@ export const PROGRAMMES = [
   {
     icon: "Sparkles",
     title: "Brand Strategy",
-    desc: "Position, name and shape a brand that people remember — purpose, voice, identity and the story that holds it together.",
+    desc: "Position, name and shape a brand that people remember: purpose, voice, identity and the story that holds it together.",
     tint: "var(--tint-blue)",
     img: img("1558655146-9f40138edfeb"),
   },
@@ -49,7 +67,7 @@ export const PROGRAMMES = [
   {
     icon: "PenTool",
     title: "Content Creation",
-    desc: "Plan, write and produce content that earns attention — photography, copy, video and the systems to stay consistent.",
+    desc: "Plan, write and produce content that earns attention: photography, copy, video and the systems to stay consistent.",
     tint: "var(--tint-sky)",
     img: img("1611162617474-5b21e879e113"),
   },
@@ -63,7 +81,7 @@ export const PROGRAMMES = [
   {
     icon: "Package",
     title: "Packaging Design",
-    desc: "Turn a product into a shelf-stopping experience — materials, structure and design that sells before a word is read.",
+    desc: "Turn a product into a shelf-stopping experience: materials, structure and design that sells before a word is read.",
     tint: "var(--tint-yellow)",
     img: img("1607082348824-0a96f2a4b9da"),
   },
@@ -87,7 +105,7 @@ export const STEPS = [
     num: "01",
     title: "Create your account",
     tag: "free to join",
-    desc: "Sign up to unlock enrolment, free first-come sessions, meeting links and event invites — all in one place.",
+    desc: "Sign up to unlock enrolment, free first-come sessions, meeting links and event invites, all in one place.",
   },
   {
     num: "02",
@@ -107,7 +125,7 @@ export const FEATURES = [
   {
     icon: "GraduationCap",
     title: "Practical, not theory",
-    desc: "Every session is hands-on — you build real brand assets as you learn.",
+    desc: "Every session is hands-on. You build real brand assets as you learn.",
   },
   {
     icon: "Users",
@@ -182,6 +200,7 @@ export const PLANS = [
     desc: "Try a live intro workshop, no commitment.",
     features: ["Members-only access", "First-come, first-served", "Online delivery"],
     cta: "Create account",
+    to: "/signup",
     featured: false,
   },
   {
@@ -196,6 +215,7 @@ export const PLANS = [
       "Certificate of completion",
     ],
     cta: "Enrol now",
+    to: "/programmes#upcoming",
     featured: true,
   },
   {
@@ -205,6 +225,7 @@ export const PLANS = [
     desc: "A seat at a hands-on physical workshop.",
     features: ["Reserved physical seat", "Materials included", "Direct mentor feedback"],
     cta: "Reserve a seat",
+    to: "/programmes#upcoming",
     featured: false,
   },
 ];
@@ -252,7 +273,7 @@ export const PROGRAMME_DETAILS = [
     duration: "5 weeks",
     format: "Online & in-person",
     level: "All levels",
-    desc: "Plan, write and produce content that earns attention — photography, copy, video and the systems that keep you consistent.",
+    desc: "Plan, write and produce content that earns attention: photography, copy, video and the systems that keep you consistent.",
     outcomes: [
       "A content plan you can keep up with",
       "Writing and shooting fundamentals",
@@ -268,7 +289,7 @@ export const PROGRAMME_DETAILS = [
     duration: "5 weeks",
     format: "Online & in-person",
     level: "All levels",
-    desc: "Grow and manage real communities across platforms — calendars, analytics and engagement that actually sticks.",
+    desc: "Grow and manage real communities across platforms: calendars, analytics and engagement that actually sticks.",
     outcomes: [
       "A platform-by-platform strategy",
       "A posting calendar & workflow",
@@ -284,7 +305,7 @@ export const PROGRAMME_DETAILS = [
     duration: "4 weeks",
     format: "In-person",
     level: "Intermediate",
-    desc: "Turn a product into a shelf-stopping experience — materials, structure and design that sells before a word is read.",
+    desc: "Turn a product into a shelf-stopping experience: materials, structure and design that sells before a word is read.",
     outcomes: [
       "Packaging that fits your brand",
       "Materials & structure basics",
@@ -358,7 +379,7 @@ export const VALUES = [
   {
     icon: "MessageSquare",
     title: "Honest feedback",
-    desc: "Kind, direct and useful. We tell you what's working and what isn't — the way a good mentor should.",
+    desc: "Kind, direct and useful. We tell you what's working and what isn't, the way a good mentor should.",
   },
   {
     icon: "Users",
@@ -408,7 +429,7 @@ export const FAQS = [
   },
   {
     q: "Who are these programmes for?",
-    a: "Budding entrepreneurs and anyone preparing to start a business who wants practical knowledge in branding, marketing, content, social media and packaging design — no prior experience required.",
+    a: "Budding entrepreneurs and anyone preparing to start a business who wants practical knowledge in branding, marketing, content, social media and packaging design. No prior experience required.",
   },
   {
     q: "Will I get a meeting link for online sessions?",

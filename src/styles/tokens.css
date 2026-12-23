@@ -41,7 +41,6 @@
     sans-serif;
   --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
 
-  --fs-eyebrow: 0.8125rem;
   --fs-body: 1.0625rem;
   --fs-lead: 1.25rem;
   --fs-h3: clamp(1.25rem, 1rem + 1.1vw, 1.6rem);

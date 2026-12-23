@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { supabase, errorMessage } from "../lib/supabase";
+import { useAuth } from "../lib/auth";
 import {
   Sparkles,
   Megaphone,
@@ -84,9 +86,9 @@ export function ProgrammesList() {
                   </li>
                 ))}
               </ul>
-              <a href="#signup" className="btn btn-primary btn-sm">
+              <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
                 Enrol in this programme <ArrowRight size={16} />
-              </a>
+              </Link>
             </div>
           </article>
         ))}
@@ -101,9 +103,6 @@ export function ValuesGrid() {
     <section className="section section--band">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> What we stand for
-          </span>
           <h2 className="reveal" data-delay="60">
             How we <span className="hl">teach</span>
           </h2>
@@ -149,18 +148,50 @@ export function MentorsGrid() {
 }
 
 /* ---------------- Contact section (methods + form) ---------------- */
+const TOPICS = ["A programme", "A free session", "Reserving a physical seat", "A workshop for my team", "Partnership", "Payments or refunds", "Something else"];
+
 export function ContactSection() {
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { user, profile } = useAuth();
+  const [params] = useSearchParams();
+  const askedTopic = params.get("topic");
+  const initialTopic = TOPICS.find((t) => t.toLowerCase() === askedTopic?.toLowerCase()) ?? "A programme";
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    const fd = new FormData(e.currentTarget);
+    if (String(fd.get("website") ?? "")) return setSent(true); // hidden field only bots fill in
+    const msg = {
+      name: String(fd.get("name") ?? "").trim(),
+      email: String(fd.get("email") ?? "").trim(),
+      phone: String(fd.get("phone") ?? "").trim() || null,
+      topic: String(fd.get("topic") ?? "") || null,
+      message: String(fd.get("message") ?? "").trim(),
+    };
+    if (msg.message.length < 5) return setError("Please write a little more so we can help.");
+    setBusy(true);
+    const { error } = await supabase.from("contact_messages").insert(msg);
+    setBusy(false);
+    if (error) {
+      setError(
+        /check constraint/i.test(error.message)
+          ? "Please check your email address and message."
+          : errorMessage(error),
+      );
+      return;
+    }
+    setSent(true);
+  }
 
   return (
     <section className="section">
       <div className="container contact">
         <div className="contact__info">
           <div className="section-head">
-            <span className="eyebrow reveal">
-              <span className="dot" /> We'd love to hear from you
-            </span>
-            <h2 className="reveal" data-delay="60" style={{ fontSize: "var(--fs-h2)", marginTop: "1.1rem" }}>
+            <h2 className="reveal" data-delay="60" style={{ fontSize: "var(--fs-h2)" }}>
               Let's talk
             </h2>
             <p className="reveal" data-delay="120" style={{ marginTop: "1.1rem" }}>
@@ -187,17 +218,14 @@ export function ContactSection() {
         <form
           className="contact__form reveal"
           data-delay="120"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSent(true);
-          }}
+          onSubmit={onSubmit}
         >
           {sent ? (
             <div className="contact__sent">
               <div className="contact__sent-icon">
                 <Check size={30} strokeWidth={3} />
               </div>
-              <h3>Thanks — message received!</h3>
+              <h3>Thanks, message received!</h3>
               <p>
                 We'll reply to you by email soon. In the meantime, feel free to
                 browse our programmes.
@@ -209,34 +237,43 @@ export function ContactSection() {
           ) : (
             <>
               <h3>Send a message</h3>
+              {error && <div className="alert alert-error" role="alert">{error}</div>}
               <div className="field">
                 <label htmlFor="name">Your name</label>
-                <input id="name" name="name" type="text" required placeholder="Jane Founder" />
+                <input id="name" name="name" type="text" required maxLength={120} autoComplete="name"
+                  defaultValue={profile?.full_name ?? ""} key={`n-${user?.id ?? "guest"}`} placeholder="Jane Founder" />
               </div>
               <div className="field">
                 <label htmlFor="email">Email</label>
-                <input id="email" name="email" type="email" required placeholder="you@email.com" />
+                <input id="email" name="email" type="email" required maxLength={200} autoComplete="email"
+                  defaultValue={profile?.email ?? ""} key={`e-${user?.id ?? "guest"}`} placeholder="you@email.com" />
+              </div>
+              <div className="field">
+                <label htmlFor="cphone">Phone (optional)</label>
+                <input id="cphone" name="phone" type="tel" maxLength={30} autoComplete="tel"
+                  defaultValue={profile?.phone ?? ""} key={`p-${user?.id ?? "guest"}`} placeholder="07X XXX XXXX" />
               </div>
               <div className="field">
                 <label htmlFor="topic">I'm interested in</label>
-                <select id="topic" name="topic" defaultValue="A programme">
-                  <option>A programme</option>
-                  <option>A free session</option>
-                  <option>Reserving a physical seat</option>
-                  <option>A workshop for my team</option>
-                  <option>Something else</option>
+                <select id="topic" name="topic" defaultValue={initialTopic} key={initialTopic}>
+                  {TOPICS.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label htmlFor="message">Message</label>
-                <textarea id="message" name="message" rows={4} required placeholder="Tell us a little about what you're working on…" />
+                <textarea id="message" name="message" rows={4} required maxLength={4000} placeholder="Tell us a little about what you're working on…" />
               </div>
-              <button type="submit" className="btn btn-primary">
-                Send message <Send size={16} />
+              {/* Bots fill in every field; people never see this one. */}
+              <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
+                <label htmlFor="website">Website</label>
+                <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? "Sending…" : <>Send message <Send size={16} /></>}
               </button>
               <p className="contact__note">
-                This is a demo form — account sign-in and messaging are wired up in
-                a later phase.
+                We usually reply within one working day. See how we handle your details in our{" "}
+                <Link to="/privacy">privacy policy</Link>.
               </p>
             </>
           )}

@@ -9,9 +9,6 @@ export default function FAQ() {
     <section className="section" id="faq">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> FAQ
-          </span>
           <h2 className="reveal" data-delay="60">
             No stress, <span className="hl">no surprises</span>
           </h2>
