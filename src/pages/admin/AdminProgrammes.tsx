@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, type Programme } from "../../lib/supabase";
-import { formatDateTime, formatLKR, MODE_LABEL } from "../../lib/format";
+import { formatDateTime, formatLKR, hasEnded, MODE_LABEL } from "../../lib/format";
 
 type Counts = Record<string, { confirmed: number; review: number; checkedIn: number; refunds: number }>;
 
 export default function AdminProgrammes() {
   const [list, setList] = useState<Programme[] | null>(null);
   const [counts, setCounts] = useState<Counts>({});
-  const [showPast, setShowPast] = useState(false);
+  const [show, setShow] = useState<"upcoming" | "past" | "all">("upcoming");
   const [newMessages, setNewMessages] = useState(0);
 
   useEffect(() => {
@@ -33,8 +33,7 @@ export default function AdminProgrammes() {
     })();
   }, []);
 
-  const now = Date.now();
-  const visible = (list ?? []).filter((p) => showPast || new Date(p.starts_at).getTime() > now - 24 * 3600e3);
+  const visible = (list ?? []).filter((p) => show === "all" || hasEnded(p) === (show === "past"));
   const toReview = Object.values(counts).reduce((n, c) => n + c.review, 0);
   const refundsDue = Object.values(counts).reduce((n, c) => n + c.refunds, 0);
 
@@ -65,17 +64,28 @@ export default function AdminProgrammes() {
       )}
 
       <div className="filters">
-        <button className={!showPast ? "is-on" : ""} onClick={() => setShowPast(false)}>Upcoming</button>
-        <button className={showPast ? "is-on" : ""} onClick={() => setShowPast(true)}>All</button>
+        {(["upcoming", "past", "all"] as const).map((k) => (
+          <button key={k} className={show === k ? "is-on" : ""} onClick={() => setShow(k)}>
+            {{ upcoming: "Upcoming", past: "Past events", all: "All" }[k]}
+          </button>
+        ))}
       </div>
 
       {list === null ? (
         <p className="muted">Loading…</p>
       ) : visible.length === 0 ? (
-        <div className="empty">No programmes yet. Create your first one.</div>
+        <div className="empty">
+          {show === "past" ? (
+            <>No past events yet. <Link to="/admin/past-events/new">Add one with photos</Link>.</>
+          ) : show === "upcoming" ? (
+            "No upcoming programmes. Create one to open bookings."
+          ) : (
+            "No programmes yet. Create your first one."
+          )}
+        </div>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table--cards">
             <thead>
               <tr>
                 <th>Programme</th>
@@ -93,16 +103,19 @@ export default function AdminProgrammes() {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      <div className="muted small">{MODE_LABEL[p.mode]}</div>
+                      <div className="muted small">
+                        {MODE_LABEL[p.mode]}
+                        {hasEnded(p) && ` · ${p.gallery.length} photo${p.gallery.length === 1 ? "" : "s"}`}
+                      </div>
                     </td>
-                    <td>{formatDateTime(p.starts_at)}</td>
-                    <td>{formatLKR(p.price_lkr)}</td>
-                    <td>
+                    <td data-label="Date">{formatDateTime(p.starts_at)}</td>
+                    <td data-label="Price">{formatLKR(p.price_lkr)}</td>
+                    <td data-label="Status">
                       <span className={`badge ${p.status === "published" ? "badge-green" : p.status === "cancelled" ? "badge-red" : "badge-grey"}`}>
                         {p.status}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Attendees">
                       {c.confirmed}{p.capacity ? ` / ${p.capacity}` : ""}
                       {c.review > 0 && <span className="badge badge-yellow" style={{ marginLeft: 6 }}>{c.review} to review</span>}
                       {c.refunds > 0 && <span className="badge badge-red" style={{ marginLeft: 6 }}>{c.refunds} refund{c.refunds > 1 ? "s" : ""} due</span>}
@@ -111,7 +124,9 @@ export default function AdminProgrammes() {
                     <td>
                       <div className="row">
                         <Link className="btn btn-primary btn-xs" to={`/admin/programmes/${p.id}/attendees`}>Attendees</Link>
-                        <Link className="btn btn-plain btn-xs" to={`/admin/programmes/${p.id}`}>Edit</Link>
+                        <Link className="btn btn-plain btn-xs" to={`/admin/programmes/${p.id}`}>
+                          {hasEnded(p) && p.status === "published" ? "Photos & details" : "Edit"}
+                        </Link>
                       </div>
                     </td>
                   </tr>

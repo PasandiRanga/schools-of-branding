@@ -42,7 +42,7 @@ export default function BookingDetail() {
     return (
       <div className="app-page container app-page--mid">
         <h1 className="app-title">Booking not found</h1>
-        <p className="app-sub"><Link to="/account">Back to my tickets</Link></p>
+        <p className="app-sub"><Link to="/passes">Back to my passes</Link></p>
       </div>
     );
   }
@@ -107,7 +107,7 @@ export default function BookingDetail() {
 
   return (
     <div className="app-page container app-page--mid">
-      <Link to="/account" className="back-link"><ArrowLeft size={16} /> My tickets</Link>
+      <Link to="/passes" className="back-link"><ArrowLeft size={16} /> My passes</Link>
       <div className="app-head">
         <div>
           <span className={`badge ${bookingBadge(row)}`}>{bookingStatusLabel(row)}</span>
@@ -171,7 +171,7 @@ export default function BookingDetail() {
 
       {row.status === "pending_approval" && (
         <div className="alert alert-info">
-          Thanks! We've received your slip and will confirm within one working day. Your ticket will appear here and in
+          Thanks! We've received your slip and will confirm within one working day. Your pass will appear here and in
           your email once approved. Reference <span className="mono">{ref}</span>.
         </div>
       )}

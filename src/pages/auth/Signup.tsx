@@ -66,7 +66,7 @@ export default function Signup() {
   return (
     <div className="app-page container app-page--narrow">
       <h1 className="app-title">Create your account</h1>
-      <p className="app-sub">Join programmes, reserve seats, get your tickets and meeting links in one place.</p>
+      <p className="app-sub">Join programmes, reserve seats, get your passes and meeting links in one place.</p>
       <form className="card auth-card" style={{ marginTop: "1.6rem" }} onSubmit={onSubmit}>
         {error && <div className="alert alert-error">{error}</div>}
         <div className="field">

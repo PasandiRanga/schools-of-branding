@@ -96,14 +96,14 @@ export default function AdminAttendees() {
         throw new Error("Not approved: the programme is full. Reject the slip or add seats first.");
       }
       return supabase.rpc("approve_booking", { p_booking_id: r.id, p_force: true });
-    }, `Approved ${r.profile?.full_name || "booking"}. Ticket issued.`);
+    }, `Approved ${r.profile?.full_name || "booking"}. Pass issued.`);
   const reject = (r: Row) => {
     const note = prompt("Reason (shown to the attendee):", "We couldn't match this slip to a payment.");
     if (note === null) return;
     act(r, async () => supabase.rpc("reject_booking", { p_booking_id: r.id, p_note: note }), "Booking rejected.");
   };
   const markPaid = (r: Row) => {
-    if (!confirm(`Mark ${r.profile?.full_name || "this booking"} as paid (${formatLKR(r.amount_lkr)}) and issue the ticket? Use this for cash, or a transfer you've checked yourself.`)) return;
+    if (!confirm(`Mark ${r.profile?.full_name || "this booking"} as paid (${formatLKR(r.amount_lkr)}) and issue the pass? Use this for cash, or a transfer you've checked yourself.`)) return;
     approve(r);
   };
   const cancelBooking = (r: Row) => {
@@ -126,7 +126,7 @@ export default function AdminAttendees() {
     act(r, async () => {
       const res = await callFunction<{ sent?: boolean }>("send-ticket", { booking_id: r.id, resend: true });
       if (!res.sent) throw new Error("Email isn't set up yet (RESEND_API_KEY / SITE_URL missing).");
-    }, "Ticket emailed.");
+    }, "Pass emailed.");
 
   async function viewSlip(r: Row) {
     if (!r.slip_path) return;
@@ -146,7 +146,7 @@ export default function AdminAttendees() {
   }
 
   function exportCsv() {
-    const head = ["Name", "Email", "Phone", "Status", "Method", "Amount (LKR)", "Ticket", "Reference", "Booked", "Checked in"];
+    const head = ["Name", "Email", "Phone", "Status", "Method", "Amount (LKR)", "Pass", "Reference", "Booked", "Checked in"];
     const lines = shown.map((r) => [
       r.profile?.full_name, r.profile?.email, r.profile?.phone, bookingStatusLabel(r), METHOD_LABEL[r.payment_method],
       r.amount_lkr, r.ticket_code, bookingRef(r.id), formatDateTime(r.created_at), r.checked_in_at ? formatDateTime(r.checked_in_at) : "",
@@ -197,8 +197,8 @@ export default function AdminAttendees() {
             <button key={k} className={filter === k ? "is-on" : ""} onClick={() => setFilter(k)}>{label}</button>
           ))}
         </div>
-        <div className="field" style={{ margin: 0, minWidth: 220 }}>
-          <input placeholder="Search name, email, ticket…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search attendees" />
+        <div className="field search-field">
+          <input placeholder="Search name, email, pass…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search attendees" />
         </div>
       </div>
 
@@ -206,9 +206,9 @@ export default function AdminAttendees() {
         <div className="empty" style={{ marginTop: "1rem" }}>No one here yet.</div>
       ) : (
         <div className="table-wrap" style={{ marginTop: "1rem" }}>
-          <table className="table">
+          <table className="table table--cards">
             <thead>
-              <tr><th>Attendee</th><th>Status</th><th>Payment</th><th>Ticket</th><th>Booked</th><th></th></tr>
+              <tr><th>Attendee</th><th>Status</th><th>Payment</th><th>Pass</th><th>Booked</th><th></th></tr>
             </thead>
             <tbody>
               {shown.map((r) => (
@@ -218,19 +218,19 @@ export default function AdminAttendees() {
                     <div className="muted small">{r.profile?.email}</div>
                     {r.profile?.phone && <div className="muted small">{r.profile.phone}</div>}
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span className={`badge ${bookingBadge(r)}`}>{bookingStatusLabel(r)}</span>
                     {r.checked_in_at && <div className="muted small">In at {formatDateTime(r.checked_in_at)}</div>}
                     {r.refund_status === "due" && <div><span className="badge badge-red">Refund due</span></div>}
                     {r.refund_status === "refunded" && <div className="muted small">Refunded {r.refunded_at ? formatDateTime(r.refunded_at) : ""}</div>}
                     {r.admin_note && <div className="muted small">Note: {r.admin_note}</div>}
                   </td>
-                  <td>
+                  <td data-label="Payment">
                     {METHOD_LABEL[r.payment_method]}
                     <div className="muted small">{formatLKR(r.amount_lkr)} · <span className="mono">{bookingRef(r.id)}</span></div>
                   </td>
-                  <td className="mono">{r.ticket_code ?? "None yet"}</td>
-                  <td className="small">{formatDateTime(r.created_at)}</td>
+                  <td className="mono" data-label="Pass">{r.ticket_code ?? "None yet"}</td>
+                  <td className="small" data-label="Booked">{formatDateTime(r.created_at)}</td>
                   <td>
                     <div className="row">
                       {r.slip_path && <button className="btn btn-plain btn-xs" onClick={() => viewSlip(r)}>View slip</button>}
@@ -247,7 +247,7 @@ export default function AdminAttendees() {
                         <button className="btn btn-primary btn-xs" disabled={busyId === r.id} onClick={() => markPaid(r)}>Mark paid</button>
                       )}
                       {r.status === "confirmed" && (
-                        <button className="btn btn-plain btn-xs" disabled={busyId === r.id} onClick={() => resend(r)}>Email ticket</button>
+                        <button className="btn btn-plain btn-xs" disabled={busyId === r.id} onClick={() => resend(r)}>Email pass</button>
                       )}
                       {r.refund_status === "due" && (
                         <button className="btn btn-accent btn-xs" disabled={busyId === r.id} onClick={() => markRefunded(r)}>Mark refunded</button>

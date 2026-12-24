@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Clock, MapPin, MonitorPlay, Users } from "lucide-react";
+import Gallery from "../components/Gallery";
 import { supabase, errorMessage, type Booking, type Programme } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { startPayHere } from "../lib/payhere";
 import { usePageTitle } from "../lib/usePageTitle";
-import { formatDate, formatLKR, formatTime, holdExpired, MODE_LABEL, STATUS_LABEL } from "../lib/format";
+import { hasEnded, formatDate, formatLKR, formatTime, holdExpired, MODE_LABEL, STATUS_LABEL } from "../lib/format";
 
 type Method = "payhere" | "bank_transfer";
 
@@ -125,6 +126,8 @@ export default function ProgrammeDetail() {
 
   const next = encodeURIComponent(`/programmes/${p.slug}`);
 
+  if (p.status === "published" && hasEnded(p)) return <PastEvent p={p} booking={booking} />;
+
   return (
     <div className="app-page container">
       <Link to="/programmes" className="back-link"><ArrowLeft size={16} /> All programmes</Link>
@@ -151,7 +154,7 @@ export default function ProgrammeDetail() {
               <Clock size={18} /> {formatTime(p.starts_at)}
               {p.ends_at ? ` to ${formatTime(p.ends_at)}` : ""} (Sri Lanka time)
             </div>
-            {p.mode !== "in_person" && <div><MonitorPlay size={18} /> Meeting link shared on your ticket</div>}
+            {p.mode !== "in_person" && <div><MonitorPlay size={18} /> Meeting link shared on your pass</div>}
             {p.mode !== "online" && <div><MapPin size={18} /> {p.venue || "Venue to be announced"}</div>}
             {p.capacity && (
               <div><Users size={18} /> {full ? "No seats left" : `${seatsLeft ?? p.capacity} of ${p.capacity} seats left`}</div>
@@ -187,14 +190,14 @@ export default function ProgrammeDetail() {
                   <input type="radio" name="method" checked={method === "payhere"} onChange={() => setMethod("payhere")} />
                   <span>
                     <strong>Pay online</strong>
-                    <span className="small muted">Visa, Mastercard, eZ Cash and more via PayHere. Ticket issued instantly.</span>
+                    <span className="small muted">Visa, Mastercard, eZ Cash and more via PayHere. Pass issued instantly.</span>
                   </span>
                 </label>
                 <label className={method === "bank_transfer" ? "is-on" : ""}>
                   <input type="radio" name="method" checked={method === "bank_transfer"} onChange={() => setMethod("bank_transfer")} />
                   <span>
                     <strong>Bank transfer</strong>
-                    <span className="small muted">Transfer, upload the slip, and we'll confirm your ticket.</span>
+                    <span className="small muted">Transfer, upload the slip, and we'll confirm your pass.</span>
                   </span>
                 </label>
               </div>
@@ -207,7 +210,7 @@ export default function ProgrammeDetail() {
               <button className="btn btn-primary btn-block" onClick={join} disabled={busy}>
                 {busy ? "Please wait…" : method === "payhere" ? `Pay ${formatLKR(p.price_lkr)}` : "Reserve & get bank details"}
               </button>
-              <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
+              <p className="small muted join-panel__terms">
                 By booking you agree to our <Link to="/terms">terms</Link> and{" "}
                 <Link to="/refunds">refund policy</Link>.
               </p>
@@ -219,19 +222,71 @@ export default function ProgrammeDetail() {
   );
 }
 
+function PastEvent({ p, booking }: { p: Programme; booking: Booking | null }) {
+  const cover = p.image_url || p.gallery[0];
+  return (
+    <div className="app-page container">
+      <Link to="/programmes#past" className="back-link"><ArrowLeft size={16} /> Past events</Link>
+      <div className="pdetail">
+        <div>
+          {cover && <div className="pdetail__hero"><img src={cover} alt="" /></div>}
+          <div className="row">
+            <span className="badge badge-grey">Past event</span>
+            <span className="badge badge-blue">{MODE_LABEL[p.mode]}</span>
+            {p.category && <span className="badge">{p.category}</span>}
+          </div>
+          <h1 className="app-title" style={{ marginTop: "0.9rem" }}>{p.title}</h1>
+          {p.summary && <p className="app-sub" style={{ fontSize: "var(--fs-lead)" }}>{p.summary}</p>}
+          {p.recap && (
+            <>
+              <h2 className="pdetail__h">What happened</h2>
+              <div className="pdetail__desc">{p.recap}</div>
+            </>
+          )}
+          {p.gallery.length > 0 && (
+            <>
+              <h2 className="pdetail__h">Photos</h2>
+              <Gallery photos={p.gallery} title={p.title} />
+            </>
+          )}
+          {p.description && (
+            <>
+              <h2 className="pdetail__h">About the programme</h2>
+              <div className="pdetail__desc">{p.description}</div>
+            </>
+          )}
+        </div>
+        <aside className="card join-panel">
+          <h2 style={{ fontSize: "1.3rem" }}>This event has ended</h2>
+          <div className="facts">
+            <div><CalendarDays size={18} /> {formatDate(p.starts_at)}</div>
+            {p.mode !== "in_person" && <div><MonitorPlay size={18} /> Held online</div>}
+            {p.mode !== "online" && p.venue && <div><MapPin size={18} /> {p.venue}</div>}
+          </div>
+          {booking?.checked_in_at && <div className="alert alert-ok">You attended this event.</div>}
+          <div className="stack">
+            <Link className="btn btn-primary btn-block" to="/programmes#upcoming">See upcoming programmes</Link>
+            <Link className="btn btn-ghost btn-block" to="/pricing">Host one like this</Link>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
 function ExistingBooking({ booking, busy, onPay, onBank }: { booking: Booking; busy: boolean; onPay: () => void; onBank: () => void }) {
   if (booking.status === "confirmed" && booking.ticket_code) {
     return (
       <div className="stack">
         <div className="alert alert-ok">You're booked in. See you there!</div>
-        <Link className="btn btn-primary btn-block" to={`/ticket/${booking.ticket_code}`}>View my ticket</Link>
+        <Link className="btn btn-primary btn-block" to={`/ticket/${booking.ticket_code}`}>View my pass</Link>
       </div>
     );
   }
   if (booking.status === "pending_payment" && booking.payment_method === "payhere") {
     return (
       <div className="stack">
-        <div className="alert alert-info">Your seat is held. Finish paying to get your ticket.</div>
+        <div className="alert alert-info">Your seat is held. Finish paying to get your pass.</div>
         <button className="btn btn-primary btn-block" onClick={onPay} disabled={busy}>
           {busy ? "Opening PayHere…" : "Continue to payment"}
         </button>

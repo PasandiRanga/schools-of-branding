@@ -78,8 +78,7 @@ export function ProgrammeTile({ p, seatsLeft }: { p: Programme; seatsLeft: numbe
 }
 
 /** "Upcoming programmes" section, fed by what the admin team publishes. */
-export default function UpcomingProgrammes() {
-  const { programmes, seats, error } = useUpcomingProgrammes();
+export default function UpcomingProgrammes({ programmes, seats, error }: ReturnType<typeof useUpcomingProgrammes>) {
   return (
     <section className="section" id="upcoming">
       <div className="container">
@@ -93,7 +92,7 @@ export default function UpcomingProgrammes() {
         ) : error ? (
           <div className="empty">We couldn't load programmes right now. Please refresh in a moment.</div>
         ) : programmes.length === 0 ? (
-          <div className="empty">New programmes are on the way. Create an account and we'll email you when they open.</div>
+          <div className="empty">No programmes are open for booking right now. New dates will appear here.</div>
         ) : (
           <div className="prog-tiles">
             {programmes.map((p) => (

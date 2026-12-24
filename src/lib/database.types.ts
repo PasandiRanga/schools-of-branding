@@ -159,10 +159,12 @@ export type Database = {
           created_by: string | null
           description: string | null
           ends_at: string | null
+          gallery: string[]
           id: string
           image_url: string | null
           mode: Database["public"]["Enums"]["programme_mode"]
           price_lkr: number
+          recap: string | null
           slug: string
           starts_at: string
           status: Database["public"]["Enums"]["programme_status"]
@@ -178,10 +180,12 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           ends_at?: string | null
+          gallery?: string[]
           id?: string
           image_url?: string | null
           mode?: Database["public"]["Enums"]["programme_mode"]
           price_lkr?: number
+          recap?: string | null
           slug: string
           starts_at: string
           status?: Database["public"]["Enums"]["programme_status"]
@@ -197,10 +201,12 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           ends_at?: string | null
+          gallery?: string[]
           id?: string
           image_url?: string | null
           mode?: Database["public"]["Enums"]["programme_mode"]
           price_lkr?: number
+          recap?: string | null
           slug?: string
           starts_at?: string
           status?: Database["public"]["Enums"]["programme_status"]

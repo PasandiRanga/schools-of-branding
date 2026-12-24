@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { FAQS } from "../data/content";
 
-export default function FAQ() {
+export default function FAQ({ items = FAQS }: { items?: { q: string; a: string }[] }) {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
@@ -15,7 +15,7 @@ export default function FAQ() {
         </div>
 
         <div className="faq">
-          {FAQS.map((item, i) => (
+          {items.map((item, i) => (
             <FaqRow
               key={item.q}
               q={item.q}

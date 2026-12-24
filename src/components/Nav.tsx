@@ -9,7 +9,7 @@ export default function Nav() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, signOut } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -50,13 +50,11 @@ export default function Nav() {
         <div className="nav__actions">
           {user ? (
             <>
-              {isAdmin && (
-                <Link to="/admin" className="nav__login">
-                  Admin
-                </Link>
-              )}
-              <Link to="/account" className="btn btn-primary btn-sm">
-                My tickets
+              <Link to="/account" className="nav__login">
+                My account
+              </Link>
+              <Link to="/passes" className="btn btn-primary btn-sm">
+                My passes
               </Link>
             </>
           ) : (
@@ -93,12 +91,12 @@ export default function Nav() {
         ))}
         {user ? (
           <>
-            {isAdmin && <Link to="/admin">Admin</Link>}
-            <button type="button" onClick={logout} className="linklike-plain" style={{ textAlign: "left" }}>
+            <Link to="/account">My account</Link>
+            <button type="button" onClick={logout} className="linklike-plain nav__logout">
               Log out
             </button>
-            <Link to="/account" className="btn btn-primary">
-              My tickets
+            <Link to="/passes" className="btn btn-primary">
+              My passes
             </Link>
           </>
         ) : (

@@ -177,6 +177,10 @@
   place-items: center;
   flex: none;
 }
+.contact-method > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .contact-method b {
   display: block;
   color: var(--ink);
@@ -271,7 +275,7 @@
 }
 @media (max-width: 820px) {
   .contact {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

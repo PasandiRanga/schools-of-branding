@@ -74,11 +74,12 @@ Until these are set, the site still works: card payment shows "Card payments are
 - **Attendees**: everyone booked, with filters, search, and CSV export. Bank-transfer bookings show **View slip / Approve / Reject**. Approving issues the ticket and emails it automatically.
 - **Check-in**: scan the attendee's QR with your phone camera (it opens their ticket with a **Check in** button), or type the code on **Admin → Check-in**. Scanning a ticket twice is flagged.
 - A programme with bookings can't be deleted (to protect payment records). Set it to *Cancelled* instead.
+- **Past events**: Admin area > + Past event (or "Photos & details" on a held programme) adds the write-up and photos.
 
 **Attendee**
 - Free programme → **Join for free** → ticket immediately.
 - Paid → **Pay online** (PayHere; seat held 30 min) or **Bank transfer** (seat held 48 h; upload the slip, then get the ticket after approval).
-- **My tickets** shows every booking, ticket QR codes and meeting links.
+- **My account** shows every programme joined and profile details. **My passes** holds the QR passes and meeting links.
 
 ## Trying it locally
 

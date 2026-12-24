@@ -35,12 +35,12 @@ export default function PaymentReturn() {
       <h1 className="app-title">{gaveUp ? "Still confirming…" : "Confirming your payment…"}</h1>
       <div className="card" style={{ marginTop: "1.6rem" }}>
         {!gaveUp ? (
-          <p>Hang tight. This usually takes a few seconds, and your ticket will open automatically.</p>
+          <p>Hang tight. This usually takes a few seconds, and your pass will open automatically.</p>
         ) : (
           <>
             <p>
-              PayHere hasn't confirmed the payment yet. If you completed it, your ticket will appear in{" "}
-              <Link to="/account" style={{ color: "var(--blue)", fontWeight: 700 }}>My tickets</Link> and in your email
+              PayHere hasn't confirmed the payment yet. If you completed it, your pass will appear in{" "}
+              <Link to="/passes" style={{ color: "var(--blue)", fontWeight: 700 }}>My passes</Link> and in your email
               shortly. If the payment didn't go through, you can try again from the booking.
             </p>
             {booking && (

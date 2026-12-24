@@ -88,3 +88,7 @@ export const METHOD_LABEL: Record<Enums<"payment_method">, string> = {
 
 export const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+/** True once a programme is over. Without an end time, it counts as over 6 hours after it starts. */
+export const hasEnded = (p: { starts_at: string; ends_at: string | null }) =>
+  (p.ends_at ? new Date(p.ends_at).getTime() : new Date(p.starts_at).getTime() + 6 * 3600e3) < Date.now();

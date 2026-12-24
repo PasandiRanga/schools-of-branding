@@ -41,7 +41,7 @@ export default function AdminTeam() {
         <h2>Add an admin</h2>
         <p className="muted small" style={{ marginBottom: "0.8rem" }}>They need to create an account on the site first.</p>
         <div className="row">
-          <div className="field" style={{ flex: 1, margin: 0 }}>
+          <div className="field" style={{ flex: "1 1 220px", margin: 0 }}>
             <input type="email" placeholder="team-member@email.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
           </div>
           <button className="btn btn-primary btn-sm">Make admin</button>
@@ -49,13 +49,13 @@ export default function AdminTeam() {
       </form>
 
       <div className="table-wrap" style={{ marginTop: "1.2rem" }}>
-        <table className="table">
+        <table className="table table--cards">
           <thead><tr><th>Name</th><th>Email</th><th></th></tr></thead>
           <tbody>
             {admins.map((a) => (
               <tr key={a.id}>
                 <td>{a.full_name || "No name"}</td>
-                <td>{a.email}</td>
+                <td data-label="Email">{a.email}</td>
                 <td>
                   {a.id === user?.id ? (
                     <span className="muted small">You</span>

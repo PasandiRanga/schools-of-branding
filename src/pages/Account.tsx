@@ -1,125 +1,132 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase, errorMessage, type Booking, type Programme } from "../lib/supabase";
+import { supabase, errorMessage } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { bookingBadge, bookingStatusLabel, formatDateTime, formatLKR, holdExpired } from "../lib/format";
-
-type Row = Booking & { programmes: Pick<Programme, "title" | "slug" | "starts_at" | "mode"> | null };
+import { useMyBookings, type MyBooking } from "../lib/useMyBookings";
+import { bookingBadge, bookingStatusLabel, formatDateTime, formatLKR, hasEnded, holdExpired } from "../lib/format";
 
 export default function Account() {
-  const { user, profile, refreshProfile, signOut } = useAuth();
+  const { user, profile, isAdmin, refreshProfile, signOut } = useAuth();
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const { rows, error } = useMyBookings();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [saved, setSaved] = useState<string | null>(null);
+  const [news, setNews] = useState(false);
+  const [saved, setSaved] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setName(profile?.full_name ?? "");
     setPhone(profile?.phone ?? "");
+    setNews(profile?.marketing_opt_in ?? false);
   }, [profile]);
-
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from("bookings")
-      .select("*, programmes(title, slug, starts_at, mode)")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        const all = (data as Row[]) ?? [];
-        // hide cancelled holds that were replaced by another booking for the same programme
-        const active = new Set(all.filter((r) => r.status !== "cancelled").map((r) => r.programme_id));
-        setRows(all.filter((r) => r.status !== "cancelled" || !active.has(r.programme_id)));
-      });
-  }, [user]);
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
-    const { error } = await supabase.from("profiles").update({ full_name: name.trim(), phone: phone.trim() }).eq("id", user!.id);
-    setSaved(error ? errorMessage(error) : "Saved.");
-    refreshProfile();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: name.trim(), phone: phone.trim(), marketing_opt_in: news })
+      .eq("id", user!.id);
+    setSaved(error ? { ok: false, text: errorMessage(error) } : { ok: true, text: "Saved." });
+    if (!error) refreshProfile();
   }
 
-  const now = Date.now();
-  const upcoming = rows?.filter((r) => r.programmes && new Date(r.programmes.starts_at).getTime() > now - 6 * 3600e3) ?? [];
+  const upcoming = rows?.filter((r) => r.programmes && !hasEnded(r.programmes)) ?? [];
   const past = rows?.filter((r) => !upcoming.includes(r)) ?? [];
 
   return (
     <div className="app-page container app-page--mid">
       <div className="app-head">
         <div>
-          <h1 className="app-title">My tickets</h1>
-          <p className="app-sub">Hi {profile?.full_name || "there"}. Your programmes and tickets live here.</p>
+          <h1 className="app-title">My account</h1>
+          <p className="app-sub">Hi {profile?.full_name || "there"}. See the programmes you've joined and keep your details up to date.</p>
         </div>
         <div className="row">
-          <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">Find a programme</Link>
+          <Link to="/passes" className="btn btn-primary btn-sm">My passes</Link>
+          {isAdmin && <Link to="/admin" className="btn btn-ghost btn-sm">Admin area</Link>}
           <button type="button" className="btn btn-plain btn-sm" onClick={() => { navigate("/"); signOut(); }}>
             Log out
           </button>
         </div>
       </div>
 
+      <h2 className="account-h">Programmes I've joined</h2>
       {rows === null ? (
         <p className="muted">Loading…</p>
+      ) : error ? (
+        <div className="empty">We couldn't load your programmes. Please refresh in a moment.</div>
       ) : rows.length === 0 ? (
-        <div className="empty">You haven't joined a programme yet.</div>
+        <div className="empty">
+          <p>You haven't joined a programme yet.</p>
+          <Link to="/programmes#upcoming" className="btn btn-primary btn-sm" style={{ marginTop: "1rem" }}>Find a programme</Link>
+        </div>
       ) : (
         <>
-          <BookingList rows={upcoming} empty="Nothing upcoming." />
+          {upcoming.length > 0 ? <BookingList rows={upcoming} /> : <div className="empty">Nothing upcoming.</div>}
           {past.length > 0 && (
             <>
-              <h2 style={{ fontSize: "1.3rem", margin: "2rem 0 1rem" }}>Past</h2>
-              <BookingList rows={past} empty="" />
+              <h3 style={{ fontSize: "1.15rem", margin: "1.8rem 0 0.9rem" }}>Past</h3>
+              <BookingList rows={past} />
             </>
           )}
         </>
       )}
 
       <form className="card" style={{ marginTop: "2.4rem" }} onSubmit={saveProfile}>
-        <h2>Your details</h2>
-        {saved && <div className="alert alert-ok">{saved}</div>}
+        <h2>Profile details</h2>
+        {saved && <div className={`alert ${saved.ok ? "alert-ok" : "alert-error"}`} role="status">{saved.text}</div>}
         <div className="field-row">
           <div className="field">
             <label htmlFor="n">Full name</label>
-            <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
+            <input id="n" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="ph">Mobile number</label>
-            <input id="ph" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input id="ph" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
         </div>
         <p className="muted small" style={{ marginBottom: "1rem" }}>Email: {profile?.email}</p>
-        <button className="btn btn-ghost btn-sm">Save details</button>
+        <label className="checkbox">
+          <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />
+          <span>Email me about new programmes and free sessions.</span>
+        </label>
+        <div className="row" style={{ marginTop: "1.2rem" }}>
+          <button className="btn btn-primary btn-sm">Save details</button>
+          <Link className="btn btn-plain btn-sm" to="/reset-password">Change password</Link>
+        </div>
       </form>
     </div>
   );
 }
 
-function BookingList({ rows, empty }: { rows: Row[]; empty: string }) {
-  if (rows.length === 0) return empty ? <div className="empty">{empty}</div> : null;
+function BookingList({ rows }: { rows: MyBooking[] }) {
   return (
     <div className="booking-list">
-      {rows.map((r) => (
-        <div className="card booking-item" key={r.id} style={{ marginTop: 0 }}>
-          <div>
-            <span className={`badge ${bookingBadge(r)}`}>{bookingStatusLabel(r)}</span>
-            <h3 style={{ marginTop: "0.5rem" }}>{r.programmes?.title ?? "Programme"}</h3>
-            <p className="muted small">
-              {r.programmes ? formatDateTime(r.programmes.starts_at) : ""} · {formatLKR(r.amount_lkr)}
-            </p>
+      {rows.map((r) => {
+        const p = r.programmes;
+        const ended = p ? hasEnded(p) : false;
+        return (
+          <div className="card booking-item" key={r.id} style={{ marginTop: 0 }}>
+            <div>
+              <span className={`badge ${bookingBadge(r)}`}>{r.checked_in_at ? "Attended" : bookingStatusLabel(r)}</span>
+              <h3 style={{ marginTop: "0.5rem" }}>{p?.title ?? "Programme"}</h3>
+              <p className="muted small">
+                {p ? `${formatDateTime(p.starts_at)} · ` : ""}{formatLKR(r.amount_lkr)}
+              </p>
+            </div>
+            {ended && p && p.status === "published" ? (
+              <Link className="btn btn-ghost btn-sm" to={`/programmes/${p.slug}`}>See the event</Link>
+            ) : r.status === "confirmed" && r.ticket_code ? (
+              <Link className="btn btn-primary btn-sm" to={`/ticket/${r.ticket_code}`}>View pass</Link>
+            ) : holdExpired(r) && p ? (
+              <Link className="btn btn-ghost btn-sm" to={`/programmes/${p.slug}`}>Book again</Link>
+            ) : (
+              <Link className="btn btn-ghost btn-sm" to={`/bookings/${r.id}`}>
+                {r.status === "pending_payment" ? "Complete payment" : "Details"}
+              </Link>
+            )}
           </div>
-          {r.status === "confirmed" && r.ticket_code ? (
-            <Link className="btn btn-primary btn-sm" to={`/ticket/${r.ticket_code}`}>View ticket</Link>
-          ) : holdExpired(r) && r.programmes ? (
-            <Link className="btn btn-ghost btn-sm" to={`/programmes/${r.programmes.slug}`}>Book again</Link>
-          ) : (
-            <Link className="btn btn-ghost btn-sm" to={`/bookings/${r.id}`}>
-              {r.status === "pending_payment" ? "Complete payment" : "Details"}
-            </Link>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

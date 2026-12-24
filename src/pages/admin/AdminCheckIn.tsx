@@ -32,12 +32,12 @@ export default function AdminCheckIn() {
     <div className="app-page--narrow" style={{ margin: "0 auto" }}>
       <h1 className="app-title">Check-in</h1>
       <p className="app-sub">
-        Scan an attendee's QR code with your phone camera (it opens their ticket with a Check in button), or type the
-        ticket code here.
+        Scan an attendee's QR code with your phone camera (it opens their pass with a Check in button), or type the
+        pass code here.
       </p>
       <form className="card" style={{ marginTop: "1.4rem" }} onSubmit={onSubmit}>
         <div className="field">
-          <label htmlFor="code">Ticket code</label>
+          <label htmlFor="code">Pass code</label>
           <input id="code" ref={input} autoFocus className="mono" placeholder="SOB-XXXXXXXXXX" value={code} onChange={(e) => setCode(e.target.value)} />
         </div>
         <button className="btn btn-primary btn-block" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Check in"}</button>

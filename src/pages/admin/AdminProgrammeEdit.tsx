@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorMessage } from "../../lib/supabase";
 import type { Enums, TablesInsert } from "../../lib/database.types";
-import { fromLocalInput, slugify, toLocalInput } from "../../lib/format";
+import { shrinkImage } from "../../lib/image";
+import { fromLocalInput, hasEnded, slugify, toLocalInput } from "../../lib/format";
 
 type Form = {
   title: string;
@@ -20,21 +21,28 @@ type Form = {
   status: Enums<"programme_status">;
   meeting_link: string;
   attendee_notes: string;
+  recap: string;
+  gallery: string[];
 };
 
 const EMPTY: Form = {
   title: "", slug: "", summary: "", description: "", category: "", image_url: "",
   mode: "in_person", venue: "", starts_at: "", ends_at: "", capacity: "", price_lkr: "0",
-  status: "draft", meeting_link: "", attendee_notes: "",
+  status: "draft", meeting_link: "", attendee_notes: "", recap: "", gallery: [],
 };
 
-const CATEGORIES = ["Branding", "Marketing", "Content creation", "Social media", "Packaging design", "Workshop"];
+const MAX_PHOTOS = 40;
 
-export default function AdminProgrammeEdit() {
+const CATEGORIES = ["Branding", "Marketing", "Content creation", "Social media", "Packaging design", "Business launch", "Workshop"];
+
+/** `past` opens the form for an event that was already held: visible right away, no booking fields. */
+export default function AdminProgrammeEdit({ past = false }: { past?: boolean }) {
   const { id } = useParams();
   const isNew = !id;
   const navigate = useNavigate();
-  const [f, setF] = useState<Form>(EMPTY);
+  const [f, setF] = useState<Form>(past ? { ...EMPTY, status: "published" } : EMPTY);
+  const [savedGallery, setSavedGallery] = useState<string[]>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const [savedStatus, setSavedStatus] = useState<Form["status"] | null>(null);
   const [loading, setLoading] = useState(!isNew);
@@ -57,7 +65,9 @@ export default function AdminProgrammeEdit() {
           starts_at: toLocalInput(p.starts_at), ends_at: toLocalInput(p.ends_at),
           capacity: p.capacity?.toString() ?? "", price_lkr: String(p.price_lkr), status: p.status,
           meeting_link: priv?.meeting_link ?? "", attendee_notes: priv?.attendee_notes ?? "",
+          recap: p.recap ?? "", gallery: p.gallery,
         });
+        setSavedGallery(p.gallery);
         setSlugTouched(true);
         setSavedStatus(p.status);
       }
@@ -76,17 +86,53 @@ export default function AdminProgrammeEdit() {
       setSaved(false);
     };
 
+  async function storeImage(file: File) {
+    const blob = await shrinkImage(file);
+    const name = slugify(file.name.replace(/\.[^.]+$/, "")) || "photo";
+    const path = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${name}.jpeg`;
+    const { error } = await supabase.storage.from("programme-images").upload(path, blob, { contentType: "image/jpeg" });
+    if (error) throw error;
+    return supabase.storage.from("programme-images").getPublicUrl(path).data.publicUrl;
+  }
+
   async function uploadImage(file: File) {
     setError(null);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return setError("Use a JPG, PNG or WebP image.");
-    if (file.size > 3 * 1024 * 1024) return setError("Image must be under 3 MB.");
-    setBusy(true);
-    const path = `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, "")) || "cover"}.${file.type.split("/")[1]}`;
-    const { error } = await supabase.storage.from("programme-images").upload(path, file, { contentType: file.type });
-    setBusy(false);
-    if (error) return setError(errorMessage(error));
-    const { data } = supabase.storage.from("programme-images").getPublicUrl(path);
-    setF((prev) => ({ ...prev, image_url: data.publicUrl }));
+    setUploading("Uploading the cover image…");
+    try {
+      const url = await storeImage(file);
+      setF((prev) => ({ ...prev, image_url: url }));
+      setSaved(false);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function uploadPhotos(files: File[]) {
+    setError(null);
+    const room = MAX_PHOTOS - f.gallery.length;
+    const failed: string[] = [];
+    for (const [i, file] of files.slice(0, room).entries()) {
+      setUploading(`Uploading photo ${i + 1} of ${Math.min(files.length, room)}…`);
+      try {
+        const url = await storeImage(file);
+        setF((prev) => ({ ...prev, gallery: [...prev.gallery, url] }));
+        setSaved(false);
+      } catch (err) {
+        failed.push(errorMessage(err));
+      }
+    }
+    setUploading(null);
+    if (files.length > room) failed.push(`An event can have up to ${MAX_PHOTOS} photos, so ${files.length - room} were left out.`);
+    if (failed.length) setError(failed.join(" "));
+  }
+
+  /** Deletes photos from storage once the saved programme no longer uses them. */
+  async function removeStored(urls: string[]) {
+    const marker = "/programme-images/";
+    const paths = urls.filter((u) => u.includes(marker)).map((u) => decodeURIComponent(u.split(marker)[1]));
+    if (paths.length) await supabase.storage.from("programme-images").remove(paths);
   }
 
   /** Shows the problem next to the save button and takes the admin to the field to fix. */
@@ -112,6 +158,8 @@ export default function AdminProgrammeEdit() {
     const ends = fromLocalInput(f.ends_at);
     if (!starts) return fail("Pick a start date and a start time.", "start");
     if (f.ends_at && !ends) return fail("Pick both a date and a time for the end, or clear it.", "end");
+    if (past && new Date(starts).getTime() > Date.now())
+      return fail("A past event needs a date that has already passed. For a future date, use New programme.", "start");
     if (ends && ends <= starts) return fail("The end time must be after the start time.", "end");
     if (f.mode !== "online" && !f.venue.trim() && f.status === "published")
       return fail("Add a venue, or set the format to Online.", "venue");
@@ -142,6 +190,7 @@ export default function AdminProgrammeEdit() {
       category: f.category || null, image_url: f.image_url.trim() || null, mode: f.mode,
       venue: f.mode === "online" ? null : f.venue.trim() || null, starts_at: starts, ends_at: ends,
       capacity: f.capacity ? Math.max(1, parseInt(f.capacity, 10)) : null, price_lkr: price, status: f.status,
+      recap: f.recap.trim() || null, gallery: f.gallery,
     };
 
     setBusy(true);
@@ -161,6 +210,8 @@ export default function AdminProgrammeEdit() {
         attendee_notes: f.attendee_notes.trim() || null,
       });
       if (privErr) throw privErr;
+      await removeStored(savedGallery.filter((u) => !f.gallery.includes(u) && u !== f.image_url));
+      setSavedGallery(f.gallery);
       if (isNew) navigate(`/admin/programmes/${programmeId}`, { replace: true, state: { saved: true } });
       else {
         setSaved(true);
@@ -186,12 +237,15 @@ export default function AdminProgrammeEdit() {
     navigate("/admin");
   }
 
+  const starts = fromLocalInput(f.starts_at);
+  const isPast = past || Boolean(starts && hasEnded({ starts_at: starts, ends_at: fromLocalInput(f.ends_at) }));
+
   if (loading) return <p className="muted">Loading…</p>;
 
   return (
     <form onSubmit={onSubmit} noValidate className="app-page--mid" style={{ margin: 0 }}>
       <div className="app-head">
-        <h1 className="app-title">{isNew ? "New programme" : "Edit programme"}</h1>
+        <h1 className="app-title">{past ? "Add a past event" : isNew ? "New programme" : isPast ? "Edit past event" : "Edit programme"}</h1>
         {!isNew && <Link className="btn btn-ghost btn-sm" to={`/admin/programmes/${id}/attendees`}>Attendees</Link>}
       </div>
       {saved && (
@@ -278,45 +332,75 @@ export default function AdminProgrammeEdit() {
             </div>
           )}
         </div>
-        {f.mode !== "in_person" && (
+        {f.mode !== "in_person" && !past && (
           <div className="field">
             <label htmlFor="link">Meeting link (private)</label>
             <input id="link" type="url" value={f.meeting_link} onChange={set("meeting_link")} placeholder="https://zoom.us/j/…" />
-            <p className="field-hint">Only people with a confirmed ticket can see this. It's included in their ticket email.</p>
+            <p className="field-hint">Only people with a confirmed pass can see this. It's included in their pass email.</p>
           </div>
         )}
-        <div className="field">
+        {!past && <div className="field">
           <label htmlFor="notes">Private notes for attendees (optional)</label>
           <textarea id="notes" rows={3} value={f.attendee_notes} onChange={set("attendee_notes")} placeholder="Parking, what to bring, Wi‑Fi password…" />
-        </div>
+        </div>}
       </div>
 
+      {isPast && (
+        <div className="card">
+          <h2>What happened</h2>
+          <div className="field">
+            <label htmlFor="recap">About the event</label>
+            <textarea id="recap" rows={6} maxLength={10000} value={f.recap} onChange={set("recap")} placeholder="How the day went, what people made, who spoke…" />
+          </div>
+          <div className="field">
+            <label htmlFor="photos">Photos</label>
+            <input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploading)}
+              onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; if (files.length) uploadPhotos(files); }} />
+            <p className="field-hint">You can pick several at once, up to {MAX_PHOTOS}. Everyone can see them after you save.</p>
+          </div>
+          {f.gallery.length > 0 && (
+            <div className="photo-edit">
+              {f.gallery.map((src, i) => (
+                <figure key={src}>
+                  <img src={src} alt={`Photo ${i + 1}`} />
+                  <button type="button" className="btn btn-plain btn-xs"
+                    onClick={() => { setF((p) => ({ ...p, gallery: p.gallery.filter((u) => u !== src) })); setSaved(false); }}>
+                    Remove
+                  </button>
+                </figure>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="card">
-        <h2>Tickets</h2>
-        <div className="field-row">
+        <h2>{past ? "Visibility" : "Passes"}</h2>
+        {!past && <div className="field-row">
           <div className="field">
             <label htmlFor="price">Price (LKR)</label>
             <input id="price" type="number" min={0} step="0.01" value={f.price_lkr} onChange={set("price_lkr")} />
-            <p className="field-hint">0 = free. Free bookings get a ticket instantly.</p>
+            <p className="field-hint">0 = free. Free bookings get a pass instantly.</p>
           </div>
           <div className="field">
             <label htmlFor="cap">Seats</label>
             <input id="cap" type="number" min={1} value={f.capacity} onChange={set("capacity")} placeholder="Unlimited" />
           </div>
-        </div>
+        </div>}
         <div className="field">
           <label htmlFor="status">Status</label>
           <select id="status" value={f.status} onChange={set("status")}>
             <option value="draft">Draft (hidden)</option>
-            <option value="published">Published (open for booking)</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="published">{isPast ? "Published (visible to everyone)" : "Published (open for booking)"}</option>
+            {!past && <option value="cancelled">Cancelled</option>}
           </select>
         </div>
       </div>
 
+      {uploading && <div className="alert alert-info" role="status" style={{ marginTop: "1.4rem" }}>{uploading}</div>}
       {error && <div className="alert alert-error" role="alert" style={{ marginTop: "1.4rem" }}>{error}</div>}
       <div className="row" style={{ marginTop: "1.4rem" }}>
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : isNew ? "Create programme" : "Save changes"}</button>
+        <button className="btn btn-primary" disabled={busy || Boolean(uploading)}>{busy ? "Saving…" : past ? "Add event" : isNew ? "Create programme" : "Save changes"}</button>
         {!isNew && <button type="button" className="btn btn-danger btn-sm" onClick={remove}>Delete</button>}
       </div>
     </form>

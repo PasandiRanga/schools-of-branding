@@ -24,8 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       return;
     }
-    const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-    setProfile(data ?? null);
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    // A network blip while rechecking must not blank the page someone is working on.
+    setProfile((prev) => (error && prev?.id === userId ? prev : data ?? null));
   }, []);
 
   useEffect(() => {

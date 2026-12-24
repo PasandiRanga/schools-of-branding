@@ -55,16 +55,16 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
 
         <h2>Your account</h2>
         <ul>
-          <li>Give your real name and an email address you check. We send tickets and updates there.</li>
+          <li>Give your real name and an email address you check. We send passes and updates there.</li>
           <li>Keep your password private. You're responsible for bookings made from your account.</li>
-          <li>One account per person. Each ticket is for the person named on it.</li>
+          <li>One account per person. Each pass is for the person named on it.</li>
         </ul>
 
         <h2>Booking a place</h2>
         <ul>
           <li>Prices are shown in Sri Lankan rupees (LKR) and include any charges we add.</li>
           <li>
-            Your place is confirmed only when you receive a ticket. For card payments that happens straight
+            Your place is confirmed only when you receive a pass. For card payments that happens straight
             after payment. For bank transfers it happens once we've checked your slip.
           </li>
           <li>
@@ -77,7 +77,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
 
         <h2>Attending</h2>
         <ul>
-          <li>Bring your ticket (on your phone is fine). We scan the QR code at the door.</li>
+          <li>Bring your pass (on your phone is fine). We scan the QR code at the door.</li>
           <li>Online sessions: please don't share the meeting link with people who haven't booked.</li>
           <li>
             We may ask anyone who disrupts a session or treats others disrespectfully to leave, without a
@@ -133,7 +133,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
         <h2>What we collect</h2>
         <ul>
           <li><strong>Account details:</strong> your name, email address, phone number (if you give it) and password (stored only in scrambled form).</li>
-          <li><strong>Bookings:</strong> which programmes you book, how you paid, the amount, your ticket code and whether you checked in.</li>
+          <li><strong>Bookings:</strong> which programmes you book, how you paid, the amount, your pass code and whether you checked in.</li>
           <li><strong>Payment slips:</strong> images or PDFs you upload when paying by bank transfer.</li>
           <li><strong>Card payments:</strong> handled by PayHere. We receive a payment reference and the amount, never your card number.</li>
           <li><strong>Messages:</strong> what you send through our contact form.</li>
@@ -142,7 +142,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
 
         <h2>Why we use it</h2>
         <ul>
-          <li>To run your account, confirm your booking, send your ticket and let you in on the day.</li>
+          <li>To run your account, confirm your booking, send your pass and let you in on the day.</li>
           <li>To check payments, prevent misuse and give refunds.</li>
           <li>To answer your questions and tell you about changes to a programme you've booked.</li>
           <li>To tell you about new programmes, only if you said yes. You can change this any time on your account page.</li>
@@ -153,7 +153,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
         <ul>
           <li>Supabase, which hosts our database, accounts and file storage.</li>
           <li>PayHere, which processes card payments.</li>
-          <li>Our email provider, which delivers tickets and messages.</li>
+          <li>Our email provider, which delivers passes and messages.</li>
           <li>Vercel, which hosts the website.</li>
         </ul>
         <p>Some of these services store data outside Sri Lanka. We may also share information when the law requires it.</p>
@@ -192,7 +192,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
 
         <h2>Free sessions</h2>
         <p>
-          You can cancel a free booking yourself at any time before it starts: open your ticket and choose
+          You can cancel a free booking yourself at any time before it starts: open your pass and choose
           "Can't make it? Cancel". Your seat goes to someone else.
         </p>
 
@@ -208,7 +208,7 @@ const PAGES: Record<Kind, { title: string; body: React.ReactNode }> = {
           </li>
           <li>If you simply don't turn up, we can't offer a refund.</li>
         </ul>
-        <p>To cancel a paid booking, {contactLine}, and include your ticket code.</p>
+        <p>To cancel a paid booking, {contactLine}, and include your pass code.</p>
 
         <h2>If we cancel or change a programme</h2>
         <ul>

@@ -47,8 +47,8 @@ export default function Footer() {
             <h4>Account</h4>
             <Link to="/signup">Create account</Link>
             <Link to="/login">Log in</Link>
-            <Link to="/programmes#upcoming">Enrol</Link>
-            <Link to="/account">My tickets</Link>
+            <Link to="/account">My account</Link>
+            <Link to="/passes">My passes</Link>
           </div>
 
           <div className="footer__col">
@@ -56,7 +56,7 @@ export default function Footer() {
             <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
             {BUSINESS.phone && <a href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}>{BUSINESS.phone}</a>}
             <Link to="/contact">Contact form</Link>
-            <Link to="/contact?topic=Partnership">Partner with us</Link>
+            <Link to="/pricing">Host a session</Link>
           </div>
         </div>
 

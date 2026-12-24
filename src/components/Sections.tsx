@@ -64,7 +64,7 @@ export function Programmes() {
         <div className="prog__grid">
           {PROGRAMMES.map((p, i) => (
             <Link
-              to="/programmes#upcoming"
+              to="/programmes#topics"
               className="prog-card reveal"
               key={p.title}
               data-delay={(i % 2) * 90}
@@ -79,7 +79,7 @@ export function Programmes() {
               <h3>{p.title}</h3>
               <p>{p.desc}</p>
               <span className="prog-card__tag">
-                See dates <ArrowRight size={15} style={{ display: "inline", verticalAlign: "-2px" }} />
+                Learn more <ArrowRight size={15} style={{ display: "inline", verticalAlign: "-2px" }} />
               </span>
             </Link>
           ))}
@@ -302,18 +302,18 @@ export function Testimonials() {
   );
 }
 
-/* ---------------- Pricing / enrolment ---------------- */
+/* ---------------- Pricing for hosts ---------------- */
 export function Pricing() {
   return (
     <section className="section section--band" id="pricing">
       <div className="container">
         <div className="section-head center">
           <h2 className="reveal" data-delay="60">
-            Start where <span className="hl">you are</span>
+            Host a <span className="hl">session</span>
           </h2>
           <p className="reveal" data-delay="120">
-            Members unlock free first-come sessions, programme enrolment and
-            physical seat reservations.
+            Invite Schools of Branding to teach your students, team or community.
+            Pick what suits you and we'll send you a quote.
           </p>
         </div>
         <div className="plans">
@@ -323,10 +323,10 @@ export function Pricing() {
               key={plan.name}
               data-delay={i * 90}
             >
-              {plan.featured && <span className="plan__badge">Most popular</span>}
+              {plan.featured && <span className="plan__badge">Recommended</span>}
               <h3>{plan.name}</h3>
               <div className="plan__price">
-                {plan.price} <small>/ {plan.per}</small>
+                {plan.price} {plan.per && <small>/ {plan.per}</small>}
               </div>
               <p className="plan__desc">{plan.desc}</p>
               <ul>

@@ -54,7 +54,7 @@ export default function Login() {
   return (
     <div className="app-page container app-page--narrow">
       <h1 className="app-title">Welcome back</h1>
-      <p className="app-sub">Log in to join programmes and see your tickets.</p>
+      <p className="app-sub">Log in to join programmes and see your passes.</p>
       <form className="card auth-card" style={{ marginTop: "1.6rem" }} onSubmit={onSubmit}>
         {error && <div className="alert alert-error">{error}</div>}
         {info && <div className="alert alert-ok">{info}</div>}

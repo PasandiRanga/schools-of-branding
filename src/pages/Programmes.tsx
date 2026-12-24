@@ -3,9 +3,11 @@ import PageHeader from "../components/PageHeader";
 import { ProgrammesList } from "../components/PageSections";
 import { Formats, HowItWorks } from "../components/Sections";
 import ContactCTA from "../components/ContactCTA";
-import UpcomingProgrammes from "../components/UpcomingProgrammes";
+import PastEvents from "../components/PastEvents";
+import UpcomingProgrammes, { useUpcomingProgrammes } from "../components/UpcomingProgrammes";
 
 export default function Programmes() {
+  const upcoming = useUpcomingProgrammes();
   return (
     <>
       <PageHeader
@@ -17,11 +19,12 @@ export default function Programmes() {
           See upcoming dates
         </a>
         <Link to="/pricing" className="btn btn-ghost">
-          See ways to join
+          Host a session
         </Link>
       </PageHeader>
-      <UpcomingProgrammes />
-      <ProgrammesList />
+      <UpcomingProgrammes {...upcoming} />
+      <PastEvents />
+      <ProgrammesList open={upcoming.programmes ?? []} />
       <Formats />
       <HowItWorks />
       <ContactCTA />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { supabase, errorMessage } from "../lib/supabase";
+import { supabase, errorMessage, type Programme } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import {
   Sparkles,
@@ -15,7 +15,6 @@ import {
   Users,
   Mail,
   Check,
-  Clock,
   Monitor,
   BarChart3,
   ArrowRight,
@@ -27,6 +26,7 @@ import {
   VALUES,
   MENTORS,
   CONTACT_METHODS,
+  PLANS,
 } from "../data/content";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -49,10 +49,19 @@ function Icon({ name, size = 24 }: { name: string; size?: number }) {
 }
 
 /* ---------------- Detailed programmes list ---------------- */
-export function ProgrammesList() {
+export function ProgrammesList({ open }: { open: Programme[] }) {
   return (
-    <section className="section">
-      <div className="container proglist">
+    <section className="section" id="topics">
+      <div className="container">
+        <div className="section-head" style={{ marginBottom: "2rem" }}>
+          <h2 className="reveal">
+            What we <span className="hl">teach</span>
+          </h2>
+          <p className="reveal" data-delay="60">
+            The topics our programmes cover. Dates you can book are under Upcoming programmes.
+          </p>
+        </div>
+        <div className="proglist">
         {PROGRAMME_DETAILS.map((p, i) => (
           <article
             className="progrow reveal"
@@ -69,9 +78,6 @@ export function ProgrammesList() {
               <h2>{p.title}</h2>
               <div className="progrow__meta">
                 <span>
-                  <Clock size={15} /> {p.duration}
-                </span>
-                <span>
                   <Monitor size={15} /> {p.format}
                 </span>
                 <span>
@@ -86,12 +92,17 @@ export function ProgrammesList() {
                   </li>
                 ))}
               </ul>
-              <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
-                Enrol in this programme <ArrowRight size={16} />
-              </Link>
+              {open.some((o) => o.category === p.category) ? (
+                <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
+                  See open dates <ArrowRight size={16} />
+                </Link>
+              ) : (
+                <p className="progrow__none">No dates open right now</p>
+              )}
             </div>
           </article>
         ))}
+        </div>
       </div>
     </section>
   );
@@ -148,7 +159,7 @@ export function MentorsGrid() {
 }
 
 /* ---------------- Contact section (methods + form) ---------------- */
-const TOPICS = ["A programme", "A free session", "Reserving a physical seat", "A workshop for my team", "Partnership", "Payments or refunds", "Something else"];
+const TOPICS = ["A programme", "A free session", "Reserving a physical seat", "Hosting a session", "Partnership", "Payments or refunds", "Something else"];
 
 export function ContactSection() {
   const [sent, setSent] = useState(false);
@@ -157,6 +168,15 @@ export function ContactSection() {
   const { user, profile } = useAuth();
   const [params] = useSearchParams();
   const askedTopic = params.get("topic");
+  const plan = PLANS.find((x) => x.name.toLowerCase() === params.get("plan")?.toLowerCase());
+  const starter = plan
+    ? `We'd like to host: ${plan.name}
+Organisation: 
+Topic: 
+Preferred date: 
+Online or at our venue (where): 
+Number of people: `
+    : "";
   const initialTopic = TOPICS.find((t) => t.toLowerCase() === askedTopic?.toLowerCase()) ?? "A programme";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -195,8 +215,8 @@ export function ContactSection() {
               Let's talk
             </h2>
             <p className="reveal" data-delay="120" style={{ marginTop: "1.1rem" }}>
-              Questions about a programme, reserving a seat, or running a workshop
-              for your team? Send us a note and we'll get back to you.
+              Questions about a programme, reserving a seat, or hosting a session
+              for your people? Send us a note and we'll get back to you.
             </p>
           </div>
           <div className="contact__methods">
@@ -216,6 +236,7 @@ export function ContactSection() {
         </div>
 
         <form
+          id="message-form"
           className="contact__form reveal"
           data-delay="120"
           onSubmit={onSubmit}
@@ -261,7 +282,7 @@ export function ContactSection() {
               </div>
               <div className="field">
                 <label htmlFor="message">Message</label>
-                <textarea id="message" name="message" rows={4} required maxLength={4000} placeholder="Tell us a little about what you're working on…" />
+                <textarea id="message" name="message" rows={starter ? 8 : 4} required maxLength={4000} defaultValue={starter} key={`m-${starter}`} placeholder="Tell us a little about what you're working on…" />
               </div>
               {/* Bots fill in every field; people never see this one. */}
               <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>

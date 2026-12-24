@@ -40,7 +40,7 @@ export default function Ticket() {
     load();
   }, [load]);
 
-  usePageTitle(row === undefined ? undefined : row?.programmes ? `Ticket: ${row.programmes.title}` : "Ticket not found");
+  usePageTitle(row === undefined ? undefined : row?.programmes ? `Pass: ${row.programmes.title}` : "Pass not found");
 
   useEffect(() => {
     QRCode.toDataURL(`${window.location.origin}/ticket/${code.toUpperCase()}`, {
@@ -50,13 +50,13 @@ export default function Ticket() {
     }).then(setQr);
   }, [code]);
 
-  if (row === undefined) return <div className="app-page container"><p className="muted">Loading ticket…</p></div>;
+  if (row === undefined) return <div className="app-page container"><p className="muted">Loading pass…</p></div>;
   if (row === null) {
     return (
       <div className="app-page container app-page--narrow">
-        <h1 className="app-title">Ticket not found</h1>
+        <h1 className="app-title">Pass not found</h1>
         <p className="app-sub">
-          This ticket doesn't exist or belongs to another account. <Link to="/account">See my tickets</Link>
+          This pass doesn't exist or belongs to another account. <Link to="/passes">See my passes</Link>
         </p>
       </div>
     );
@@ -96,7 +96,7 @@ export default function Ticket() {
     setMsg(null);
     try {
       const res = await callFunction<{ sent?: boolean; skipped?: string }>("send-ticket", { booking_id: row!.id, resend: true });
-      setMsg(res.sent ? { kind: "ok", text: "Ticket emailed." } : { kind: "warn", text: "Email isn't set up yet, so nothing was sent." });
+      setMsg(res.sent ? { kind: "ok", text: "Pass emailed." } : { kind: "warn", text: "Email isn't set up yet, so nothing was sent." });
     } catch (err) {
       setMsg({ kind: "error", text: errorMessage(err) });
     } finally {
@@ -108,19 +108,19 @@ export default function Ticket() {
     <div className="app-page container">
       <div className="ticket">
         <div className="ticket__top">
-          <div className="eyebrow-lite">Schools of Branding · Ticket</div>
+          <div className="eyebrow-lite">Schools of Branding · Pass</div>
           <h1>{p.title}</h1>
         </div>
         <div className="ticket__body">
           {p.status === "cancelled" ? (
             <div className="alert alert-error">
-              This programme has been cancelled, so this ticket is no longer valid.
+              This programme has been cancelled, so this pass is no longer valid.
               {row.refund_status === "due" && " Your payment will be refunded in full; we'll contact you."}
               {row.refund_status === "refunded" && " Your payment has been refunded."}
             </div>
           ) : row.status !== "confirmed" ? (
             <div className="alert alert-error">
-              This ticket is not valid: {STATUS_LABEL[row.status]}.
+              This pass is not valid: {STATUS_LABEL[row.status]}.
               {row.refund_status === "due" && " A refund is being arranged."}
               {row.refund_status === "refunded" && " Your payment has been refunded."}
             </div>
@@ -145,7 +145,7 @@ export default function Ticket() {
 
           <div className="ticket__cut" />
           <div className="ticket__qr">
-            {qr && <img src={qr} alt={`QR code for ticket ${row.ticket_code}`} />}
+            {qr && <img src={qr} alt={`QR code for pass ${row.ticket_code}`} />}
             <div className="ticket__code mono">{row.ticket_code}</div>
             <p className="muted small">Show this QR code at the door.</p>
           </div>
@@ -159,9 +159,9 @@ export default function Ticket() {
               </button>
             )}
             {(isOwner || isAdmin) && row.status === "confirmed" && (
-              <button className="btn btn-plain btn-sm" onClick={resend} disabled={busy}>Email ticket</button>
+              <button className="btn btn-plain btn-sm" onClick={resend} disabled={busy}>Email pass</button>
             )}
-            {isOwner && <Link className="btn btn-plain btn-sm" to="/account">My tickets</Link>}
+            {isOwner && <Link className="btn btn-plain btn-sm" to="/passes">My passes</Link>}
             {isOwner && row.status === "confirmed" && row.payment_method === "free" && new Date(p.starts_at).getTime() > Date.now() && (
               <button className="btn btn-plain btn-sm" onClick={cancelBooking} disabled={busy}>Can't make it? Cancel</button>
             )}

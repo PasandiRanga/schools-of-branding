@@ -17,7 +17,8 @@
 }
 
 /* sections reached by #links shouldn't hide under the sticky nav */
-section[id] {
+section[id],
+#message-form {
   scroll-margin-top: 84px;
 }
 .app-page {
@@ -209,7 +210,7 @@ section[id] {
 /* ---- upcoming programme tiles ---- */
 .prog-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1.3rem;
 }
 .prog-tile {
@@ -369,7 +370,7 @@ section[id] {
 }
 @media (max-width: 860px) {
   .pdetail {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .join-panel {
     position: static;
@@ -605,7 +606,10 @@ section[id] {
   gap: 1rem;
   flex-wrap: wrap;
 }
-.msg__head a {
+.msg__head a:not(.btn) {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--blue-ink, #0e4e86);
 }
 .msg__body {
@@ -642,4 +646,273 @@ section[id] {
 .legal__meta {
   color: var(--ink-faint);
   font-size: 0.92rem;
+}
+
+/* ---------------- phone and tablet ---------------- */
+.join-panel__terms {
+  text-align: center;
+  margin-top: 1.1rem;
+}
+.join-panel__terms a {
+  color: var(--blue-ink);
+  text-decoration: underline;
+}
+.prog-tile__meta.row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.prog-tile__meta svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.search-field {
+  margin: 0;
+  min-width: 240px;
+}
+/* homepage/about figures: always one row of three from tablet up */
+.about .stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 821px) and (max-width: 1200px) {
+  .about .stat {
+    padding-inline: 0.9rem;
+  }
+  .about .stat b {
+    font-size: 1.7rem;
+  }
+}
+
+@media (max-width: 920px) {
+  .btn-xs {
+    min-height: 40px;
+    padding-inline: 1rem;
+  }
+  .linklike {
+    min-height: 40px;
+  }
+  .filters button {
+    min-height: 40px;
+  }
+
+  /* wide admin tables become one card per row, so no button is off screen */
+  .table--cards thead {
+    display: none;
+  }
+  .table--cards,
+  .table--cards tbody,
+  .table--cards tr {
+    display: block;
+  }
+  .table--cards tr {
+    padding: 1rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .table--cards tr:last-child {
+    border-bottom: 0;
+  }
+  .table--cards td {
+    display: block;
+    padding: 0.3rem 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .table--cards td[data-label] {
+    position: relative;
+    min-height: 1.9rem;
+    padding-left: 6.4rem;
+  }
+  .table--cards td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    font-family: var(--font-body, inherit);
+    font-size: 0.85rem;
+    color: var(--ink-faint);
+  }
+  .table--cards td:last-child {
+    padding-top: 0.6rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .search-field {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats,
+  .about .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .stat-box b {
+    font-size: 1.35rem;
+  }
+}
+@media (min-width: 681px) and (max-width: 920px) {
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  }
+}
+
+/* ---------------- account, passes, past events ---------------- */
+.account-h {
+  font-size: 1.4rem;
+  margin-bottom: 1rem;
+}
+.pass-list {
+  display: grid;
+  gap: 1rem;
+}
+.pass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  background: var(--card);
+  border: 1px solid var(--line-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.pass:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+.pass__main {
+  padding: 1.4rem 1.5rem;
+}
+.pass__main h3 {
+  font-size: 1.3rem;
+}
+.pass__main .facts {
+  margin: 0.8rem 0 0;
+}
+.pass__stub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1.2rem;
+  background: var(--blue-ink);
+  color: #fff;
+  border-left: 2px dashed rgba(255, 255, 255, 0.55);
+  text-align: center;
+  font-size: 0.88rem;
+}
+.pass__cta {
+  font-weight: 700;
+}
+.pass.is-old .pass__stub {
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  border-left-color: var(--line);
+}
+.pdetail__h {
+  font-size: 1.4rem;
+  margin-top: 2rem;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+.gallery button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  cursor: zoom-in;
+  aspect-ratio: 4 / 3;
+  background: var(--blue-100);
+}
+.gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lightbox {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: 94vw;
+  max-height: 92vh;
+  overflow: visible;
+}
+.lightbox::backdrop {
+  background: rgba(20, 27, 36, 0.86);
+}
+.lightbox img {
+  display: block;
+  max-width: 94vw;
+  max-height: 88vh;
+  border-radius: var(--r-md);
+}
+.lightbox button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.lightbox__x {
+  top: 10px;
+  right: 10px;
+}
+.lightbox__prev,
+.lightbox__next {
+  top: calc(50% - 22px);
+}
+.lightbox__prev {
+  left: 10px;
+}
+.lightbox__next {
+  right: 10px;
+}
+.photo-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.9rem;
+}
+.photo-edit figure {
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.photo-edit img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.progrow__none {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+@media (max-width: 600px) {
+  .pass {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pass__stub {
+    border-left: 0;
+    border-top: 2px dashed rgba(255, 255, 255, 0.55);
+  }
+  .pass.is-old .pass__stub {
+    border-top-color: var(--line);
+  }
+}
+
+.alert a:not(.btn) {
+  font-weight: 700;
+  text-decoration: underline;
 }

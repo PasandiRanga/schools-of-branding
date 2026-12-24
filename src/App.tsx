@@ -15,6 +15,7 @@ import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
 import ResetPassword from "./pages/auth/ResetPassword";
 import Account from "./pages/Account";
+import Passes from "./pages/Passes";
 import BookingDetail from "./pages/BookingDetail";
 import PaymentReturn from "./pages/PaymentReturn";
 import AdminLayout from "./pages/admin/AdminLayout";
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="reset-password" element={<ResetPassword />} />
 
         <Route path="account" element={<RequireAuth><Account /></RequireAuth>} />
+        <Route path="passes" element={<RequireAuth><Passes /></RequireAuth>} />
         <Route path="bookings/:id" element={<RequireAuth><BookingDetail /></RequireAuth>} />
         <Route path="ticket/:code" element={<RequireAuth><L><Ticket /></L></RequireAuth>} />
         <Route path="payment/return" element={<RequireAuth><PaymentReturn /></RequireAuth>} />
@@ -59,6 +61,7 @@ export default function App() {
         <Route path="admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
           <Route index element={<L><AdminProgrammes /></L>} />
           <Route path="programmes/new" element={<L><AdminProgrammeEdit key="new" /></L>} />
+          <Route path="past-events/new" element={<L><AdminProgrammeEdit key="past" past /></L>} />
           <Route path="programmes/:id" element={<L><AdminProgrammeEdit /></L>} />
           <Route path="programmes/:id/attendees" element={<L><AdminAttendees /></L>} />
           <Route path="check-in" element={<L><AdminCheckIn /></L>} />

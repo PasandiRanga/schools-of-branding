@@ -192,41 +192,63 @@ export const TESTIMONIALS = [
   },
 ];
 
+/* For schools, companies and communities who invite Schools of Branding to run a session. */
+const hostLink = (plan: string) => `/contact?topic=Hosting%20a%20session&plan=${encodeURIComponent(plan)}#message-form`;
+
 export const PLANS = [
   {
-    name: "Free Session",
-    price: "Free",
-    per: "first-come",
-    desc: "Try a live intro workshop, no commitment.",
-    features: ["Members-only access", "First-come, first-served", "Online delivery"],
-    cta: "Create account",
-    to: "/signup",
+    name: "Single workshop",
+    price: "On request",
+    per: "session",
+    desc: "One hands-on session for your group.",
+    features: ["One topic of your choice", "Online or at your venue", "Practical activities for your group"],
+    cta: "Request a quote",
+    to: hostLink("Single workshop"),
     featured: false,
   },
   {
-    name: "Programme",
+    name: "Full programme",
     price: "On request",
-    per: "per track",
-    desc: "A full programme in a single branding discipline.",
+    per: "programme",
+    desc: "Several sessions that build on each other.",
     features: [
-      "Multi-session track",
-      "Meeting links & resources",
-      "Online or in-person",
-      "Certificate of completion",
+      "A plan built around your group",
+      "One topic or a mix of topics",
+      "Online or at your venue",
+      "Hands-on work in every session",
     ],
-    cta: "Enrol now",
-    to: "/programmes#upcoming",
+    cta: "Plan a programme",
+    to: hostLink("Full programme"),
     featured: true,
   },
   {
-    name: "Workshop Seat",
-    price: "Reserve",
-    per: "per event",
-    desc: "A seat at a hands-on physical workshop.",
-    features: ["Reserved physical seat", "Materials included", "Direct mentor feedback"],
-    cta: "Reserve a seat",
-    to: "/programmes#upcoming",
+    name: "Ongoing partnership",
+    price: "Let's talk",
+    per: "",
+    desc: "Regular sessions through the year.",
+    features: ["For schools, universities and companies", "Dates agreed in advance", "Topics matched to your goals"],
+    cta: "Start a conversation",
+    to: hostLink("Ongoing partnership"),
     featured: false,
+  },
+];
+
+export const HOST_FAQS = [
+  {
+    q: "How do we invite Schools of Branding?",
+    a: "Choose an option above and send us the form. Tell us your topic, preferred date, place and group size, and we'll reply by email to agree the details.",
+  },
+  {
+    q: "How much does it cost?",
+    a: "It depends on the topic, the number of sessions, your group size and whether we travel to you. Send us the details and we'll give you a quote before anything is confirmed.",
+  },
+  {
+    q: "Can you run it online?",
+    a: "Yes. We can run a session live online or come to your venue. Tell us which one suits your group.",
+  },
+  {
+    q: "I only want to join a session myself. Where do I book?",
+    a: "This page is for hosting. To book your own seat, open the Programmes page and pick a date under Upcoming programmes.",
   },
 ];
 
@@ -236,9 +258,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "Sparkles",
     title: "Brand Strategy",
+    category: "Branding", // must match the category chosen in the admin form
     tint: "var(--tint-blue)",
     img: img("1558655146-9f40138edfeb"),
-    duration: "4 weeks",
     format: "Online & in-person",
     level: "Beginner friendly",
     desc: "Position, name and shape a brand that people remember. We cover purpose, voice, identity and the story that holds everything together.",
@@ -252,9 +274,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "Megaphone",
     title: "Marketing Foundations",
+    category: "Marketing", // must match the category chosen in the admin form
     tint: "var(--tint-yellow)",
     img: img("1460925895917-afdab827c52f"),
-    duration: "4 weeks",
     format: "Online & in-person",
     level: "Beginner friendly",
     desc: "Understand your audience, build campaigns that convert and learn the practical marketing playbook every founder needs from day one.",
@@ -268,9 +290,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "PenTool",
     title: "Content Creation",
+    category: "Content creation", // must match the category chosen in the admin form
     tint: "var(--tint-sky)",
     img: img("1611162617474-5b21e879e113"),
-    duration: "5 weeks",
     format: "Online & in-person",
     level: "All levels",
     desc: "Plan, write and produce content that earns attention: photography, copy, video and the systems that keep you consistent.",
@@ -284,9 +306,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "Share2",
     title: "Social Media Handling",
+    category: "Social media", // must match the category chosen in the admin form
     tint: "var(--tint-sun)",
     img: img("1611926653458-09294b3142bf"),
-    duration: "5 weeks",
     format: "Online & in-person",
     level: "All levels",
     desc: "Grow and manage real communities across platforms: calendars, analytics and engagement that actually sticks.",
@@ -300,9 +322,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "Package",
     title: "Packaging Design",
+    category: "Packaging design", // must match the category chosen in the admin form
     tint: "var(--tint-yellow)",
     img: img("1607082348824-0a96f2a4b9da"),
-    duration: "4 weeks",
     format: "In-person",
     level: "Intermediate",
     desc: "Turn a product into a shelf-stopping experience: materials, structure and design that sells before a word is read.",
@@ -316,9 +338,9 @@ export const PROGRAMME_DETAILS = [
   {
     icon: "Rocket",
     title: "Launch Your Business",
+    category: "Business launch", // must match the category chosen in the admin form
     tint: "var(--tint-blue)",
     img: img("1556761175-b413da4baf72"),
-    duration: "8 weeks",
     format: "Online & in-person",
     level: "Capstone",
     desc: "Bring it all together in a guided programme that takes your idea from concept to a brand ready to meet its market.",
@@ -409,8 +431,8 @@ export const CONTACT_METHODS = [
   {
     icon: "Users",
     title: "Partner with us",
-    detail: "For brands & organisations",
-    sub: "Run a tailored workshop for your team.",
+    detail: "For schools, companies & groups",
+    sub: "Invite us to run a session for your people.",
   },
 ];
 

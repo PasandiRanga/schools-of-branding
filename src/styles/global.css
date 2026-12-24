@@ -92,8 +92,14 @@ ul {
   color: var(--blue);
   white-space: nowrap;
 }
+/* keep the underline behind the words when a heading wraps */
+h1,
+h2 {
+  isolation: isolate;
+}
 .hl svg {
   position: absolute;
+  z-index: -1;
   left: 0;
   right: 0;
   bottom: -0.35em;
@@ -159,7 +165,8 @@ ul {
   opacity: 0;
   transform: translateY(26px);
 }
-.reveal.is-in {
+/* an attribute, not a class: React rewrites className on re-render */
+.reveal[data-shown] {
   opacity: 1;
   transform: none;
   transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
@@ -280,6 +287,11 @@ ul {
     transform: translateY(-12px);
     opacity: 0;
     pointer-events: none;
+    /* phones held sideways: scroll inside the menu so every link is reachable */
+    max-height: calc(100vh - 88px);
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
   }
   .nav__mobile.open {
@@ -297,7 +309,17 @@ ul {
   .nav__mobile a:last-of-type {
     border-bottom: none;
   }
-  .nav__mobile .btn {
+  .nav__mobile .nav__logout {
+    display: block;
+    width: 100%;
+    padding: 0.8rem 0.4rem;
+    text-align: left;
+    font-weight: 600;
+  }
+  .nav__mobile a.btn {
+    display: flex;
+    justify-content: center;
+    color: #fff;
     width: 100%;
     margin-top: 0.8rem;
   }
@@ -775,6 +797,7 @@ ul {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.3rem;
+  margin-top: 2.6rem;
 }
 .format {
   border-radius: var(--r-xl);
@@ -934,6 +957,8 @@ ul {
   letter-spacing: -0.03em;
 }
 .plan__price small {
+  letter-spacing: normal;
+  white-space: nowrap;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--ink-faint);

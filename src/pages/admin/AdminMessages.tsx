@@ -62,7 +62,7 @@ export default function AdminMessages() {
                 <div>
                   <strong>{m.name}</strong>{" "}
                   <a href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.topic || "your message"} | Schools of Branding`)}`}>{m.email}</a>
-                  {m.phone && <> · <a href={`tel:${m.phone.replace(/\s/g, "")}`}>{m.phone}</a></>}
+                  {m.phone && <>{" "}<a href={`tel:${m.phone.replace(/\s/g, "")}`}>{m.phone}</a></>}
                   <div className="muted small">
                     {formatDateTime(m.created_at)}{m.topic ? ` · ${m.topic}` : ""}
                     {m.handled_at && ` · Done ${formatDateTime(m.handled_at)}`}
