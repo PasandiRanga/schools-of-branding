@@ -1,12 +1,9 @@
+import { Link } from "react-router-dom";
 import { HERO_PHOTOS } from "../data/content";
 
 export default function Hero() {
   return (
     <section className="hero container">
-      <span className="eyebrow reveal">
-        <span className="dot" /> Workshops &amp; programmes · online &amp; in-person
-      </span>
-
       <h1 className="hero__title reveal" data-delay="60">
         Learn to build{" "}
         <span className="hl">
@@ -26,17 +23,17 @@ export default function Hero() {
 
       <p className="hero__sub reveal" data-delay="120">
         Practical, hands-on training in branding, marketing, content creation,
-        social media and packaging design — built for budding entrepreneurs ready
+        social media and packaging design, built for budding entrepreneurs ready
         to start.
       </p>
 
       <div className="hero__cta reveal" data-delay="180">
-        <a href="#signup" className="btn btn-primary">
+        <Link to="/programmes#upcoming" className="btn btn-primary">
           Join a free session
-        </a>
-        <a href="#programmes" className="btn btn-ghost">
+        </Link>
+        <Link to="/programmes" className="btn btn-ghost">
           Browse programmes
-        </a>
+        </Link>
       </div>
 
       <div className="hero__gallery reveal" data-delay="240">

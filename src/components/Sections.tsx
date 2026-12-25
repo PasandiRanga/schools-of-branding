@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   Sparkles,
   Megaphone,
@@ -51,21 +52,19 @@ export function Programmes() {
       <div className="container">
         <div className="prog__head">
           <div className="section-head">
-            <span className="eyebrow reveal">
-              <span className="dot" /> Our programmes
-            </span>
             <h2 className="reveal" data-delay="60">
               Pick a <span className="hl">programme</span>
             </h2>
           </div>
-          <a href="#programmes" className="btn btn-accent btn-sm reveal" data-delay="120">
+          <Link to="/programmes#upcoming" className="btn btn-accent btn-sm reveal" data-delay="120">
             View all programmes <ArrowRight size={18} />
-          </a>
+          </Link>
         </div>
 
         <div className="prog__grid">
           {PROGRAMMES.map((p, i) => (
-            <article
+            <Link
+              to="/programmes#topics"
               className="prog-card reveal"
               key={p.title}
               data-delay={(i % 2) * 90}
@@ -82,7 +81,7 @@ export function Programmes() {
               <span className="prog-card__tag">
                 Learn more <ArrowRight size={15} style={{ display: "inline", verticalAlign: "-2px" }} />
               </span>
-            </article>
+            </Link>
           ))}
         </div>
       </div>
@@ -96,17 +95,14 @@ export function About() {
     <section className="section section--band" id="about">
       <div className="container about">
         <div>
-          <span className="eyebrow reveal">
-            <span className="dot" /> Our story
-          </span>
-          <h2 className="reveal" data-delay="60" style={{ fontSize: "var(--fs-h2)", marginTop: "1.1rem" }}>
+          <h2 className="reveal" data-delay="60" style={{ fontSize: "var(--fs-h2)" }}>
             Helping founders turn ideas into brands
           </h2>
           <p className="reveal" data-delay="120" style={{ marginTop: "1.1rem", fontSize: "var(--fs-lead)" }}>
             Schools of Branding is an institute built on practical workshops and
             programmes. Founded by Janidu Chandrasekara and Hansana Janinda, we
-            teach budding entrepreneurs the real craft of branding — strategy,
-            marketing, content, social media and packaging — through sessions you
+            teach budding entrepreneurs the real craft of branding: strategy,
+            marketing, content, social media and packaging, through sessions you
             can join online or in person.
           </p>
           <div className="stats">
@@ -137,14 +133,11 @@ export function HowItWorks() {
     <section className="section" id="how">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> How it works
-          </span>
           <h2 className="reveal" data-delay="60">
             From sign-up to <span className="hl">your brand</span>
           </h2>
           <p className="reveal" data-delay="120">
-            Create an account to unlock everything — three simple steps from first
+            Create an account to unlock everything in three simple steps from first
             session to a brand you can put to work.
           </p>
         </div>
@@ -171,9 +164,6 @@ export function WhyUs() {
     <section className="section section--band">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow reveal">
-            <span className="dot" /> Why Schools of Branding
-          </span>
           <h2 className="reveal" data-delay="60">
             Built to be <span className="hl">practical</span>
           </h2>
@@ -200,9 +190,6 @@ export function Founders() {
     <section className="section" id="mentors">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> The people
-          </span>
           <h2 className="reveal" data-delay="60">
             Meet your <span className="hl">mentors</span>
           </h2>
@@ -232,9 +219,6 @@ export function Formats() {
     <section className="section section--band">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> Online &amp; in-person
-          </span>
           <h2 className="reveal" data-delay="60">
             Learn <span className="hl">your way</span>
           </h2>
@@ -254,9 +238,9 @@ export function Formats() {
               Enrol and join live from home. Your meeting links and resources land
               in your account and inbox before every session.
             </p>
-            <a href="#programmes" className="btn btn-accent btn-sm">
+            <Link to="/programmes#upcoming" className="btn btn-accent btn-sm">
               See online programmes <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
           <div className="format dark reveal" data-delay="100">
             <div className="format__chips">
@@ -272,9 +256,9 @@ export function Formats() {
               Reserve a seat at a hands-on workshop, work with materials in the
               room and get direct feedback from our mentors.
             </p>
-            <a href="#programmes" className="btn btn-primary btn-sm">
+            <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
               Reserve a seat <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -288,9 +272,6 @@ export function Testimonials() {
     <section className="section">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> What founders say
-          </span>
           <h2 className="reveal" data-delay="60">
             Real brands, <span className="hl">real results</span>
           </h2>
@@ -321,21 +302,18 @@ export function Testimonials() {
   );
 }
 
-/* ---------------- Pricing / enrolment ---------------- */
+/* ---------------- Pricing for hosts ---------------- */
 export function Pricing() {
   return (
     <section className="section section--band" id="pricing">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> Ways to join
-          </span>
           <h2 className="reveal" data-delay="60">
-            Start where <span className="hl">you are</span>
+            Host a <span className="hl">session</span>
           </h2>
           <p className="reveal" data-delay="120">
-            Members unlock free first-come sessions, programme enrolment and
-            physical seat reservations.
+            Invite Schools of Branding to teach your students, team or community.
+            Pick what suits you and we'll send you a quote.
           </p>
         </div>
         <div className="plans">
@@ -345,10 +323,10 @@ export function Pricing() {
               key={plan.name}
               data-delay={i * 90}
             >
-              {plan.featured && <span className="plan__badge">Most popular</span>}
+              {plan.featured && <span className="plan__badge">Recommended</span>}
               <h3>{plan.name}</h3>
               <div className="plan__price">
-                {plan.price} <small>/ {plan.per}</small>
+                {plan.price} {plan.per && <small>/ {plan.per}</small>}
               </div>
               <p className="plan__desc">{plan.desc}</p>
               <ul>
@@ -358,12 +336,12 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <a
-                href="#signup"
+              <Link
+                to={plan.to}
                 className={`btn ${plan.featured ? "btn-accent" : "btn-ghost"}`}
               >
                 {plan.cta}
-              </a>
+              </Link>
             </div>
           ))}
         </div>

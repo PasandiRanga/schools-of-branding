@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 
-/** Adds `.is-in` to every `.reveal` element as it scrolls into view. */
-export function useReveal() {
+/** Sets `data-shown` on every `.reveal` element as it scrolls into view.
+ *  Pass a changing `dep` (e.g. the route pathname) to re-scan after navigation. */
+export function useReveal(dep?: unknown) {
   useEffect(() => {
     const els = document.querySelectorAll<HTMLElement>(".reveal");
     if (!("IntersectionObserver" in window)) {
-      els.forEach((el) => el.classList.add("is-in"));
+      els.forEach((el) => el.setAttribute("data-shown", ""));
       return;
     }
     const io = new IntersectionObserver(
@@ -14,7 +15,7 @@ export function useReveal() {
           if (entry.isIntersecting) {
             const el = entry.target as HTMLElement;
             const delay = Number(el.dataset.delay ?? 0);
-            setTimeout(() => el.classList.add("is-in"), delay);
+            setTimeout(() => el.setAttribute("data-shown", ""), delay);
             io.unobserve(el);
           }
         });
@@ -23,5 +24,6 @@ export function useReveal() {
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dep]);
 }

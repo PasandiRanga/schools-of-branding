@@ -2,23 +2,20 @@ import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { FAQS } from "../data/content";
 
-export default function FAQ() {
+export default function FAQ({ items = FAQS }: { items?: { q: string; a: string }[] }) {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
     <section className="section" id="faq">
       <div className="container">
         <div className="section-head center">
-          <span className="eyebrow reveal">
-            <span className="dot" /> FAQ
-          </span>
           <h2 className="reveal" data-delay="60">
             No stress, <span className="hl">no surprises</span>
           </h2>
         </div>
 
         <div className="faq">
-          {FAQS.map((item, i) => (
+          {items.map((item, i) => (
             <FaqRow
               key={item.q}
               q={item.q}

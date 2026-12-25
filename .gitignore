@@ -1,3 +1,8 @@
 node_modules
 dist
 .DS_Store
+.env
+.env.*
+!.env.example
+# local test accounts (contains a test password)
+supabase/seed.test.sql

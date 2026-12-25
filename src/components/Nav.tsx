@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { NAV_LINKS } from "../data/content";
+import { useAuth } from "../lib/auth";
 
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -13,28 +18,55 @@ export default function Nav() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // close the mobile menu whenever the route changes
+  useEffect(() => setOpen(false), [pathname]);
+
+  // leave protected pages first, so their login guard doesn't fire on sign-out
+  const logout = () => {
+    navigate("/");
+    signOut();
+  };
+
   return (
-    <header className={`nav ${scrolled ? "scrolled" : ""}`} id="home">
+    <header className={`nav ${scrolled ? "scrolled" : ""}`}>
       <div className="container nav__inner">
-        <a href="#home" className="brand" aria-label="Schools of Branding home">
+        <Link to="/" className="brand" aria-label="Schools of Branding home">
           <img src="/brand/logo-transparent.png" alt="Schools of Branding" />
-        </a>
+        </Link>
 
         <nav className="nav__links" aria-label="Primary">
           {NAV_LINKS.map((l) => (
-            <a key={l.href} href={l.href}>
+            <NavLink
+              key={l.to}
+              to={l.to}
+              className={({ isActive }) => (isActive ? "is-active" : "")}
+              end={l.to === "/"}
+            >
               {l.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
         <div className="nav__actions">
-          <a href="#login" className="nav__login">
-            Log in
-          </a>
-          <a href="#signup" className="btn btn-primary btn-sm">
-            Create account
-          </a>
+          {user ? (
+            <>
+              <Link to="/account" className="nav__login">
+                My account
+              </Link>
+              <Link to="/passes" className="btn btn-primary btn-sm">
+                My passes
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="nav__login">
+                Log in
+              </Link>
+              <Link to="/signup" className="btn btn-primary btn-sm">
+                Create account
+              </Link>
+            </>
+          )}
           <button
             className="nav__toggle"
             aria-label="Toggle menu"
@@ -48,16 +80,33 @@ export default function Nav() {
 
       <div className={`nav__mobile ${open ? "open" : ""}`}>
         {NAV_LINKS.map((l) => (
-          <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+          <NavLink
+            key={l.to}
+            to={l.to}
+            end={l.to === "/"}
+            className={({ isActive }) => (isActive ? "is-active" : "")}
+          >
             {l.label}
-          </a>
+          </NavLink>
         ))}
-        <a href="#login" onClick={() => setOpen(false)}>
-          Log in
-        </a>
-        <a href="#signup" className="btn btn-primary" onClick={() => setOpen(false)}>
-          Create account
-        </a>
+        {user ? (
+          <>
+            <Link to="/account">My account</Link>
+            <button type="button" onClick={logout} className="linklike-plain nav__logout">
+              Log out
+            </button>
+            <Link to="/passes" className="btn btn-primary">
+              My passes
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link to="/login">Log in</Link>
+            <Link to="/signup" className="btn btn-primary">
+              Create account
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );
