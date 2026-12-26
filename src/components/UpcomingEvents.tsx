@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { BookOpen, CalendarDays, MapPin } from "lucide-react";
 import { mapLink } from "../../server/maps";
 import { imageUrl, lkr, whenOf, daysOf, type PublicEvent } from "../event/api";
@@ -41,8 +42,9 @@ function EventCard({ e, only, past = false, onProgramme }: { e: PublicEvent; onl
   );
 }
 
-/** The events admins have published: what's coming up, then what has been held. `next` is null while loading. */
-export default function UpcomingEvents({ next, past, failed, onProgramme }: { next: PublicEvent[] | null; past: PublicEvent[]; failed: boolean; onProgramme: (id: string) => void }) {
+/** The events admins have published: what's coming up, then what has been held. `next` is null while loading.
+    The home page shows only the first upcoming ones and links to the rest. */
+export default function UpcomingEvents({ home = false, next, past, failed, onProgramme }: { home?: boolean; next: PublicEvent[] | null; past: PublicEvent[]; failed: boolean; onProgramme: (id: string) => void }) {
   const [all, setAll] = useState(false);
   return (
     <section className="section" id="events">
@@ -50,7 +52,7 @@ export default function UpcomingEvents({ next, past, failed, onProgramme }: { ne
         <div className="events">
           <div className="section-head"><h2>Upcoming <span className="hl">events</span></h2></div>
           {next?.length ? (
-            <div className="events__grid">{next.map((e) => <EventCard key={e.id} e={e} only={next.length === 1} onProgramme={onProgramme} />)}</div>
+            <div className="events__grid">{(home ? next.slice(0, 3) : next).map((e) => <EventCard key={e.id} e={e} only={next.length === 1} onProgramme={onProgramme} />)}</div>
           ) : (
             <div className="events__none">
               <p>{failed ? "Our events couldn't be loaded. Refresh the page, or call us." : next ? "New dates are coming soon. Call us and we'll tell you when the next event is planned." : "Loading events…"}</p>
@@ -58,7 +60,8 @@ export default function UpcomingEvents({ next, past, failed, onProgramme }: { ne
             </div>
           )}
         </div>
-        {past.length > 0 && (
+        {home && (next?.length || past.length > 0) ? <Link to="/events" className="btn btn-ghost events__all">See all events</Link> : null}
+        {!home && past.length > 0 && (
           <div className="events">
             <div className="section-head"><h2>Past <span className="hl">events</span></h2></div>
             <div className="events__grid">{(all ? past : past.slice(0, FIRST)).map((e) => <EventCard key={e.id} e={e} only={past.length === 1} past onProgramme={onProgramme} />)}</div>
