@@ -10,7 +10,6 @@ export const NAV_LINKS = [
   { label: "Programmes", to: "/programmes" },
   { label: "Events", to: "/events" },
   { label: "Mentors", to: "/mentors" },
-  { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
 ];
 
@@ -48,12 +47,6 @@ export const HERO_PHOTOS = [
   img("1522071820081-009f0129c71c", 600),
   img("1552664730-d307ca884978", 600),
   img("1557804506-669a67965ba0", 600),
-];
-
-export const STATS = [
-  { value: "1200+", label: "Entrepreneurs trained" },
-  { value: "60+", label: "Workshops delivered" },
-  { value: "4.9/5", label: "Average rating" },
 ];
 
 export const STEPS = [

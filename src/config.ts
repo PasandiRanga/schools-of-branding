@@ -6,19 +6,11 @@
  */
 export const ONLINE_BOOKING: boolean = false;
 
-/** While this is false, only the home page and the admin area are live. Set it to true to bring the other pages back. */
+/** While this is false, the live pages are home and those in src/pages/LivePages.tsx. Set it to true to bring back the older pages (accounts, pricing, about, policies). */
 export const PAGES_ON: boolean = false;
-
-/** The numbers in STATS (src/data/content.ts) are placeholders. Put the real ones in before setting this to true. */
-export const SHOW_STATS: boolean = false;
 
 /** The reviews in TESTIMONIALS (src/data/content.ts) are placeholders. Put real ones in, with permission, before setting this to true. */
 export const SHOW_REVIEWS: boolean = false;
 
-/** Where the home page's links lead. With the other pages off, they go to a section or open the message box. */
-export const pageLink = (to: string) => {
-  if (to === "/events") return "/#events"; // always a section of the home page
-  if (PAGES_ON) return to;
-  if (to === "/programmes" || to === "/mentors" || to === "/about") return `/#${to.slice(1)}`;
-  return to === "/" ? to : "/#message";
-};
+/** Links to a page that is switched off lead to the contact page instead. */
+export const pageLink = (to: string) => (!PAGES_ON && to.startsWith("/pricing") ? "/contact" : to);

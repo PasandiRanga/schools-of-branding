@@ -1,4 +1,4 @@
-import { ONLINE_BOOKING, PAGES_ON, pageLink, SHOW_REVIEWS, SHOW_STATS } from "../config";
+import { ONLINE_BOOKING, PAGES_ON, pageLink, SHOW_REVIEWS } from "../config";
 import { Link } from "react-router-dom";
 import CallButton from "./CallButton";
 import {
@@ -20,7 +20,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  STATS,
   STEPS,
   FEATURES,
   FOUNDERS,
@@ -44,46 +43,6 @@ const ICONS: Record<string, LucideIcon> = {
 function Icon({ name, size = 24 }: { name: string; size?: number }) {
   const C = ICONS[name] ?? Sparkles;
   return <C size={size} strokeWidth={2.2} />;
-}
-
-/* ---------------- About + stats ---------------- */
-export function About() {
-  return (
-    <section className="section section--band" id="about">
-      <div className="container about">
-        <div>
-          <h2 className="reveal" data-delay="60" style={{ fontSize: "var(--fs-h2)" }}>
-            Helping founders turn ideas into brands
-          </h2>
-          <p className="reveal" data-delay="120" style={{ marginTop: "1.1rem", fontSize: "var(--fs-lead)" }}>
-            Schools of Branding is an institute built on practical workshops and
-            programmes. Founded by Janidu Chandrasekara and Hansana Janinda, we
-            teach budding entrepreneurs the real craft of branding: strategy,
-            marketing, content, social media and packaging, through sessions you
-            can join online or in person.
-          </p>
-          {SHOW_STATS && (
-            <div className="stats">
-              {STATS.map((s, i) => (
-                <div className="stat reveal" key={s.label} data-delay={i * 80}>
-                  <b>{s.value}</b>
-                  <span>{s.label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="about__visual reveal" data-delay="100">
-          <img
-            src="https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=900&q=70"
-            alt="A branding workshop in progress"
-            loading="lazy"
-          />
-          {SHOW_STATS && <span className="about__badge">Trusted by 1200+ founders</span>}
-        </div>
-      </div>
-    </section>
-  );
 }
 
 /* ---------------- How it works ---------------- */
@@ -145,15 +104,17 @@ export function WhyUs() {
 }
 
 /* ---------------- Founders / mentors ---------------- */
-export function Founders() {
+export function Founders({ page = false }: { page?: boolean }) {
   return (
     <section className="section" id="mentors">
       <div className="container">
-        <div className="section-head center">
-          <h2 className="reveal" data-delay="60">
-            Meet your <span className="hl">mentors</span>
-          </h2>
-        </div>
+        {!page && (
+          <div className="section-head center">
+            <h2 className="reveal" data-delay="60">
+              Meet your <span className="hl">mentors</span>
+            </h2>
+          </div>
+        )}
         <div className="people people--few">
           {FOUNDERS.map((p, i) => (
             <article className="person reveal" key={p.name} data-delay={(i % 4) * 80}>

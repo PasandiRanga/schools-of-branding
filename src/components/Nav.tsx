@@ -21,15 +21,13 @@ export default function Nav() {
   useEffect(() => setOpen(false), [pathname, hash]);
 
   const links = NAV_LINKS.map((l) => {
-    const to = pageLink(l.to);
-    const section = to.split("#")[1];
     return (
       <NavLink
         key={l.to}
-        to={to}
+        to={pageLink(l.to)}
         end={l.to === "/"}
         onClick={() => setOpen(false)}
-        className={({ isActive }) => (isActive && !section ? "is-active" : "")}
+        className={({ isActive }) => (isActive ? "is-active" : "")}
       >
         {l.label}
       </NavLink>

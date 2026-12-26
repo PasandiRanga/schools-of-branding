@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
-import { About as Story, Founders, Testimonials } from "../components/Sections";
+import { Founders, Testimonials } from "../components/Sections";
 import { ValuesGrid } from "../components/PageSections";
 import ContactCTA from "../components/ContactCTA";
 
 export default function About() {
   return (
     <>
-      <PageHeader
+      <PageHeader
         title="A school for"
         highlight="real founders"
         sub="Schools of Branding is an institute built on practical workshops, teaching budding entrepreneurs the craft of building brands people remember."
@@ -19,7 +19,6 @@ export default function About() {
           Meet the mentors
         </Link>
       </PageHeader>
-      <Story />
       <ValuesGrid />
       <Founders />
       <Testimonials />

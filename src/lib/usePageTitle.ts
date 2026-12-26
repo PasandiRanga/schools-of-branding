@@ -35,7 +35,8 @@ export function usePageTitle(title: string | null | undefined, description?: str
 /** Titles for fixed pages. Pages not listed here set their own with usePageTitle. */
 export const STATIC_TITLES: Record<string, [string | null, string?]> = {
   "/": [null],
-  "/programmes": ["Programmes", "Upcoming and past workshops and programmes in branding, marketing, content, social media and packaging design. Online and in person in Sri Lanka."],
+  "/programmes": ["Programmes", "Practical programmes in branding, marketing, content, social media and packaging design. Online and in person in Sri Lanka."],
+  "/events": ["Events", "Upcoming and past Schools of Branding events: dates, places and prices."],
   "/mentors": ["Mentors", "Meet the founders and mentors who teach at Schools of Branding."],
   "/about": ["About us", "Why we started Schools of Branding, and how we teach budding entrepreneurs to build brands."],
   "/pricing": ["Pricing", "Invite Schools of Branding to run a branding workshop or programme for your school, company or community."],
