@@ -916,3 +916,94 @@ section[id],
   font-weight: 700;
   text-decoration: underline;
 }
+
+/* ---- customers registered by admins ---- */
+.pass-name {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.pass-pay {
+  margin: 1.1rem 0;
+  padding: 1rem 1.1rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-card);
+  background: #f7f7f7;
+}
+.pass-pay--paid,
+.pass-pay--free {
+  background: #e8f5ee;
+}
+.pass-pay--partial {
+  background: var(--yellow-100);
+}
+.pass-pay--unpaid {
+  background: #fdecec;
+}
+.pass-pay .badge {
+  background: #fff;
+}
+.pass-pay dl {
+  margin: 0.8rem 0 0;
+}
+.pass-pay dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+}
+.pass-pay dd {
+  margin: 0;
+  font-weight: 700;
+}
+.pass-pay__due {
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+.pass-pay .row {
+  margin-top: 0.8rem;
+}
+.pass-pay select {
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.pay-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1.1rem;
+}
+.pay-choice label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 170px;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pay-choice label.is-on {
+  border-color: var(--blue);
+  background: var(--blue-100);
+}
+.pay-choice input {
+  accent-color: var(--blue);
+}
+.scanner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  background: #000;
+}
+.break {
+  overflow-wrap: anywhere;
+}
+.ticket .btn-block {
+  width: 100%;
+}

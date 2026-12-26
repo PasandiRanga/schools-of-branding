@@ -1,4 +1,6 @@
+import { ONLINE_BOOKING, PAGES_ON, pageLink, SHOW_REVIEWS, SHOW_STATS } from "../config";
 import { Link } from "react-router-dom";
+import CallButton from "./CallButton";
 import {
   Sparkles,
   Megaphone,
@@ -18,7 +20,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  PROGRAMMES,
   STATS,
   STEPS,
   FEATURES,
@@ -45,50 +46,6 @@ function Icon({ name, size = 24 }: { name: string; size?: number }) {
   return <C size={size} strokeWidth={2.2} />;
 }
 
-/* ---------------- Programmes ---------------- */
-export function Programmes() {
-  return (
-    <section className="section section--band" id="programmes">
-      <div className="container">
-        <div className="prog__head">
-          <div className="section-head">
-            <h2 className="reveal" data-delay="60">
-              Pick a <span className="hl">programme</span>
-            </h2>
-          </div>
-          <Link to="/programmes#upcoming" className="btn btn-accent btn-sm reveal" data-delay="120">
-            View all programmes <ArrowRight size={18} />
-          </Link>
-        </div>
-
-        <div className="prog__grid">
-          {PROGRAMMES.map((p, i) => (
-            <Link
-              to="/programmes#topics"
-              className="prog-card reveal"
-              key={p.title}
-              data-delay={(i % 2) * 90}
-              style={{ background: p.tint }}
-            >
-              <div className="prog-card__media">
-                <img src={p.img} alt="" loading="lazy" />
-              </div>
-              <div className="prog-card__icon">
-                <Icon name={p.icon} />
-              </div>
-              <h3>{p.title}</h3>
-              <p>{p.desc}</p>
-              <span className="prog-card__tag">
-                Learn more <ArrowRight size={15} style={{ display: "inline", verticalAlign: "-2px" }} />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------------- About + stats ---------------- */
 export function About() {
   return (
@@ -105,14 +62,16 @@ export function About() {
             marketing, content, social media and packaging, through sessions you
             can join online or in person.
           </p>
-          <div className="stats">
-            {STATS.map((s, i) => (
-              <div className="stat reveal" key={s.label} data-delay={i * 80}>
-                <b>{s.value}</b>
-                <span>{s.label}</span>
-              </div>
-            ))}
-          </div>
+          {SHOW_STATS && (
+            <div className="stats">
+              {STATS.map((s, i) => (
+                <div className="stat reveal" key={s.label} data-delay={i * 80}>
+                  <b>{s.value}</b>
+                  <span>{s.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="about__visual reveal" data-delay="100">
           <img
@@ -120,7 +79,7 @@ export function About() {
             alt="A branding workshop in progress"
             loading="lazy"
           />
-          <span className="about__badge">Trusted by 1200+ founders</span>
+          {SHOW_STATS && <span className="about__badge">Trusted by 1200+ founders</span>}
         </div>
       </div>
     </section>
@@ -134,11 +93,12 @@ export function HowItWorks() {
       <div className="container">
         <div className="section-head center">
           <h2 className="reveal" data-delay="60">
-            From sign-up to <span className="hl">your brand</span>
+            From {ONLINE_BOOKING ? "sign-up" : "first call"} to <span className="hl">your brand</span>
           </h2>
           <p className="reveal" data-delay="120">
-            Create an account to unlock everything in three simple steps from first
-            session to a brand you can put to work.
+            {ONLINE_BOOKING
+              ? "Create an account to unlock everything in three simple steps from first session to a brand you can put to work."
+              : "Three simple steps from first session to a brand you can put to work."}
           </p>
         </div>
         <div className="steps">
@@ -198,7 +158,13 @@ export function Founders() {
           {FOUNDERS.map((p, i) => (
             <article className="person reveal" key={p.name} data-delay={(i % 4) * 80}>
               <div className="person__photo">
-                <img src={p.img} alt={p.name} loading="lazy" />
+                {p.img ? (
+                  <img src={p.img} alt={p.name} loading="lazy" />
+                ) : (
+                  <span className="person__initials" aria-hidden="true">
+                    {p.group ? <Users size={64} strokeWidth={1.6} /> : p.name.split(" ").map((w) => w[0]).join("")}
+                  </span>
+                )}
               </div>
               <div className="person__body">
                 <span className="person__role">{p.role}</span>
@@ -235,12 +201,17 @@ export function Formats() {
             </div>
             <h3>Online sessions</h3>
             <p>
-              Enrol and join live from home. Your meeting links and resources land
-              in your account and inbox before every session.
+              {ONLINE_BOOKING
+                ? "Enrol and join live from home. Your meeting links and resources land in your account and inbox before every session."
+                : "Register and join live from home. We send you the meeting link before every session."}
             </p>
-            <Link to="/programmes#upcoming" className="btn btn-accent btn-sm">
-              See online programmes <ArrowRight size={16} />
-            </Link>
+            {PAGES_ON ? (
+              <Link to="/programmes#upcoming" className="btn btn-accent btn-sm">
+                See online programmes <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <CallButton className="btn-accent btn-sm" />
+            )}
           </div>
           <div className="format dark reveal" data-delay="100">
             <div className="format__chips">
@@ -256,9 +227,13 @@ export function Formats() {
               Reserve a seat at a hands-on workshop, work with materials in the
               room and get direct feedback from our mentors.
             </p>
-            <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
-              Reserve a seat <ArrowRight size={16} />
-            </Link>
+            {PAGES_ON ? (
+              <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
+                Reserve a seat <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <CallButton className="btn-primary btn-sm" />
+            )}
           </div>
         </div>
       </div>
@@ -268,6 +243,7 @@ export function Formats() {
 
 /* ---------------- Testimonials ---------------- */
 export function Testimonials() {
+  if (!SHOW_REVIEWS) return null;
   return (
     <section className="section">
       <div className="container">
@@ -305,7 +281,7 @@ export function Testimonials() {
 /* ---------------- Pricing for hosts ---------------- */
 export function Pricing() {
   return (
-    <section className="section section--band" id="pricing">
+    <section className={`section ${SHOW_REVIEWS ? "section--band" : ""}`} id="pricing">
       <div className="container">
         <div className="section-head center">
           <h2 className="reveal" data-delay="60">
@@ -337,7 +313,8 @@ export function Pricing() {
                 ))}
               </ul>
               <Link
-                to={plan.to}
+                to={pageLink(plan.to)}
+                state={{ topic: `Hosting: ${plan.name}` }}
                 className={`btn ${plan.featured ? "btn-accent" : "btn-ghost"}`}
               >
                 {plan.cta}

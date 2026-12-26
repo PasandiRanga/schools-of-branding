@@ -1,0 +1,224 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { CalendarDays, Copy, Download, MapPin, Pencil, ScanLine, UserPlus } from "lucide-react";
+import { mapEmbed, mapLink } from "../../server/maps";
+import { downloadCsv } from "../lib/csv";
+import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment } from "./api";
+import { Bar, ErrorBox, Field, Password, Stat, useSession, useToast } from "./ui";
+import { useEvent, useEvents } from "./Shell";
+
+export const Badge = ({ e }: { e: Ev }) => {
+  const [t, c] = e.status === "cancelled" ? ["Cancelled", "badge-red"] : e.status === "draft" ? ["Draft", "badge-grey"] : isOver(e) ? ["Ended", "badge-grey"] : ["Live", "badge-green"];
+  return <span className={`badge ${c}`}>{t}</span>;
+};
+
+export function MyEvents() {
+  const { events, error } = useEvents();
+  const admin = useSession().me!.user!.role === "admin";
+  const [tab, setTab] = useState<"next" | "past">("next");
+  if (!events) return <p className="muted">{error ?? "Loading…"}</p>;
+  const past = events.filter(isOver);
+  const next = events.filter((e) => !isOver(e)).sort((a, b) => (a.starts_at ?? "9").localeCompare(b.starts_at ?? "9"));
+  const list = tab === "next" ? next : past;
+  return (
+    <>
+      <div className="ev-head"><div><h1>My events</h1><p>{admin ? "Pick an event to manage its guests and door." : "Pick an event to open its scanner."}</p></div></div>
+      <div className="ev-tabs">
+        <button className={tab === "next" ? "is-on" : ""} onClick={() => setTab("next")}>Upcoming <em>{next.length}</em></button>
+        <button className={tab === "past" ? "is-on" : ""} onClick={() => setTab("past")}>Past <em>{past.length}</em></button>
+      </div>
+      {!list.length ? (
+        <div className="ev-empty"><CalendarDays /><b>{tab === "next" ? "No events yet" : "No past events"}</b>
+          {admin && tab === "next" && <><p>Create your first event, then add the people who call you.</p><Link className="btn btn-primary btn-sm" to="/admin/new">New event</Link></>}
+          {admin && tab === "past" && <><p>Add events you have already held. They appear under "Past events" on the home page.</p><Link className="btn btn-primary btn-sm" to="/admin/new">Add a past event</Link></>}</div>
+      ) : (
+        <div className="ev-cards">
+          {list.map((e) => (
+            <Link key={e.id} to={admin ? `/admin/e/${e.id}` : `/admin/e/${e.id}/scan`} className="ev-card">
+              <div className="ev-card__img">{e.image_id && <img src={imageUrl(e.image_id)} alt="" loading="lazy" />}<Badge e={e} /></div>
+              <div><h2>{e.title}</h2><p><CalendarDays size={15} /> {whenOf(e)}</p>{placeOf(e) && <p><MapPin size={15} /> <span>{placeOf(e)}</span></p>}
+                <p className="ev-card__n"><b>{e.guests}{e.capacity ? ` / ${e.capacity}` : ""}</b> guests{e.checked_in ? <> · <b>{e.checked_in}</b> checked in</> : null}</p></div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function CommandCenter() {
+  const ev = useEvent();
+  const { reload } = useEvents();
+  const [guests, setGuests] = useState<Guest[] | null>(null);
+  const id = ev?.id;
+  useEffect(() => { if (id) { api<Guest[]>("GET", `/events/${id}/guests`).then(setGuests, () => {}); reload(); } }, [id, reload]);
+  if (!ev) return <p className="muted">Loading…</p>;
+  const g = (guests ?? []).filter((x) => !x.removed_at);
+  const paid = g.reduce((n, x) => n + x.paid, 0);
+  const owed = g.reduce((n, x) => n + due(x), 0);
+  const inside = g.filter((x) => x.checked_in_at).length;
+  const sent = g.filter((x) => x.pass_status === "sent").length;
+  const days = ev.starts_at ? Math.ceil((new Date(ev.starts_at).getTime() - Date.now()) / 864e5) : null;
+  return (
+    <>
+      <div className="ev-hero">
+        {ev.image_id && <img src={imageUrl(ev.image_id)} alt="" />}
+        <div>
+          <div className="row"><Badge e={ev} />{ev.status === "live" && days !== null && days > 0 && <span className="badge badge-yellow">{days === 1 ? "Within a day" : `${days} days to go`}</span>}</div>
+          <h1>{ev.title}</h1>
+          <p><CalendarDays size={17} /> {whenOf(ev)}</p>
+          {placeOf(ev) && <p><MapPin size={17} /> <span>{placeOf(ev)}{mapLink(ev) && <> <a href={mapLink(ev)!} target="_blank" rel="noreferrer">Open in Google Maps</a></>}</span></p>}
+          <div className="row">
+            <Link to={`/admin/e/${ev.id}/guests?add=1`} className="btn btn-primary btn-sm"><UserPlus size={17} /> Add guest</Link>
+            <Link to={`/admin/e/${ev.id}/scan`} className="btn btn-accent btn-sm"><ScanLine size={17} /> Launch scanner</Link>
+            <Link to={`/admin/e/${ev.id}/edit`} className="btn btn-plain btn-sm"><Pencil size={16} /> Edit event</Link>
+          </div>
+        </div>
+      </div>
+      {ev.status === "draft" && <div className="alert alert-info">This is a draft. You can already add guests. <Link to={`/admin/e/${ev.id}/edit`}>Finish and publish it</Link>.</div>}
+      <div className="ev-stats">
+        <Stat label="Guests" value={<>{g.length}{ev.capacity && <i> / {ev.capacity}</i>}</>} note={ev.capacity ? `${Math.max(0, ev.capacity - g.length)} seats left` : undefined} />
+        <Stat label="Checked in" value={inside} note={`${g.length - inside} not arrived`} />
+        <Stat label="Collected" value={lkr(paid)} />
+        <Stat label="Balance to collect" value={lkr(owed)} note={`${g.filter((x) => due(x) > 0).length} guests`} />
+        <Stat label="Passes emailed" value={sent} note={`${g.filter((x) => x.email && x.pass_status !== "sent").length} waiting to send`} />
+      </div>
+      {mapEmbed(ev) && <iframe className="ev-map" title="Event location on Google Maps" src={mapEmbed(ev)!} loading="lazy" referrerPolicy="no-referrer" />}
+      {(ev.description || ev.agenda) && (
+        <div className="ev-panel">
+          {ev.description && <><h2>Description</h2><p className="ev-pre">{ev.description}</p></>}
+          {ev.agenda && <><h2>Agenda</h2><p className="ev-pre">{ev.agenda}</p></>}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Payments() {
+  const ev = useEvent();
+  const [list, setList] = useState<Payment[] | null>(null);
+  const [guests, setGuests] = useState<Guest[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const id = ev?.id;
+  useEffect(() => {
+    if (!id) return;
+    setList(null);
+    Promise.all([api<Payment[]>("GET", `/events/${id}/payments`), api<Guest[]>("GET", `/events/${id}/guests`)])
+      .then(([p, g]) => { setList(p); setGuests(g.filter((x) => !x.removed_at)); }, (e) => setError(e.message));
+  }, [id]);
+  if (!ev || !list) return <p className="muted">{error ?? "Loading…"}</p>;
+  const total = list.reduce((n, p) => n + p.amount, 0);
+  const owe = guests.filter((g) => due(g) > 0);
+  return (
+    <>
+      <div className="ev-head"><div><h1>Payments</h1><p>{ev.title}</p></div>
+        <button className="btn btn-plain btn-sm" disabled={!list.length} onClick={() => downloadCsv("payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by"],
+          ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by])])}><Download size={16} /> Export</button></div>
+      <div className="ev-stats">
+        <Stat label="Collected" value={lkr(total)} />
+        <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={`${owe.length} guests`} />
+        {(Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => [m, list.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0)] as const).filter(([, n]) => n > 0)
+          .map(([m, n]) => <Stat key={m} label={METHODS[m]} value={lkr(n)} />)}
+      </div>
+      {!list.length ? <div className="ev-empty"><b>No payments yet</b><p>Payments you record on a guest show here.</p></div> : (
+        <div className="ev-table"><table><thead><tr><th>Guest</th><th>Amount</th><th>Paid by</th><th>When</th><th>Taken by</th></tr></thead>
+          <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><b>{p.guest}</b> <span className="muted">{num(p.number!)}</span></td><td data-l="Amount">{lkr(p.amount)}</td>
+            <td data-l="Paid by">{METHODS[p.method]}</td><td data-l="When">{dayOf(p.at)}, {timeOf(p.at)}</td><td data-l="Taken by">{p.taken_by ?? "Removed account"}</td></tr>)}</tbody></table></div>
+      )}
+      {owe.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>Still to pay</h2>
+        {owe.map((g) => <div key={g.id} className="ev-owe"><span><b>{g.name}</b> {g.phone && <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a>}</span><b>{lkr(due(g))}</b><Bar value={g.paid} max={g.price} /></div>)}</div>}
+    </>
+  );
+}
+
+/** Shows a link once, with a copy button, for when email isn't set up or didn't arrive. */
+export function LinkBox({ url, note }: { url: string; note: string }) {
+  const toast = useToast();
+  return (
+    <div className="alert alert-info ev-link"><p>{note}</p>
+      <div className="row"><input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link" />
+        <button type="button" className="btn btn-primary btn-xs" onClick={() => navigator.clipboard.writeText(url).then(() => toast("Link copied"), () => toast("Select the link and copy it", true))}><Copy size={15} /> Copy</button></div></div>
+  );
+}
+
+export function Team() {
+  const { me } = useSession();
+  const toast = useToast();
+  const [d, setD] = useState<{ admins: { id: string; name: string; email: string }[]; invites: { id: string; email: string }[] } | null>(null);
+  const [link, setLink] = useState<{ url: string; note: string } | null>(null);
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const load = () => api<NonNullable<typeof d>>("GET", "/team").then(setD, (e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const r = await api<{ sent: boolean; url: string }>("POST", "/team", { email });
+      setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. You can also send them this link:` : `Email didn't go out, so send this link to ${email} yourself:` });
+      setEmail("");
+      load();
+    } catch (x) { setError((x as Error).message); }
+  }
+  const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast(done); load(); } catch (x) { toast((x as Error).message, true); } };
+  return (
+    <div className="ev-narrow">
+      <div className="ev-head"><div><h1>Admins</h1><p>Admins can do everything. For people who only scan passes, add door staff on the event's Check in page.</p></div></div>
+      <form className="ev-panel" onSubmit={add}><h2>Invite an admin</h2><ErrorBox text={error} />
+        <div className="row ev-inline"><input type="email" required placeholder="name@email.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-primary btn-sm">Invite</button></div>
+        {link && <LinkBox {...link} />}</form>
+      <div className="ev-panel">
+        {d?.admins.map((a) => <div key={a.id} className="ev-line"><span><b>{a.name}</b><small>{a.email}</small></span>
+          {a.id === me!.user!.id ? <span className="muted small">You</span> : <span className="row">
+            <button className="btn btn-plain btn-xs" onClick={() => act(async () => setLink({ url: (await api<{ url: string }>("POST", `/team/${a.id}/reset`, {})).url, note: `Send this password reset link to ${a.name}. It works for 2 hours:` }), "Link ready")}>Reset password</button>
+            <button className="btn btn-danger btn-xs" onClick={() => confirm(`Remove ${a.name}? They're logged out straight away.`) && act(() => api("DELETE", `/team/${a.id}`), "Admin removed")}>Remove</button></span>}</div>)}
+        {d?.invites.map((i) => <div key={i.id} className="ev-line"><span><b>{i.email}</b><small>Invited, not accepted yet</small></span>
+          <button className="btn btn-plain btn-xs" onClick={() => act(() => api("DELETE", `/team/${i.id}`), "Invite cancelled")}>Cancel invite</button></div>)}
+      </div>
+    </div>
+  );
+}
+
+export function Profile() {
+  const { me, reload } = useSession();
+  const toast = useToast();
+  const [error, setError] = useState<string | null>(null);
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setError(null);
+    try {
+      await api("POST", "/profile", Object.fromEntries(new FormData(form)));
+      await reload();
+      form.querySelectorAll<HTMLInputElement>("[name=password], [name=newPassword]").forEach((i) => { i.value = ""; });
+      toast("Profile saved");
+    } catch (x) { setError((x as Error).message); }
+  }
+  return (
+    <div className="ev-narrow"><div className="ev-head"><div><h1>Profile</h1><p>{me!.user!.email}</p></div></div>
+      <form className="ev-panel" onSubmit={save}><ErrorBox text={error} />
+        <Field label="Your name"><input name="name" autoComplete="name" required maxLength={80} defaultValue={me!.user!.name} /></Field>
+        <h2>Change password</h2><p className="muted small">Leave these empty to keep your password. Changing it logs out your other devices.</p>
+        <Field label="Current password"><Password name="password" autoComplete="current-password" /></Field>
+        <Field label="New password" hint="At least 10 characters."><Password name="newPassword" autoComplete="new-password" minLength={10} /></Field>
+        <button className="btn btn-primary btn-sm">Save</button></form></div>
+  );
+}
+
+export function Messages() {
+  type M = { id: string; name: string; email: string; phone: string | null; message: string; done: boolean; created_at: string };
+  const [list, setList] = useState<M[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => api<M[]>("GET", "/messages").then(setList, (e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+  return (
+    <div className="ev-narrow"><div className="ev-head"><div><h1>Messages</h1><p>From the contact form on the home page.</p></div></div>
+      {!list ? <p className="muted">{error ?? "Loading…"}</p> : !list.length ? <div className="ev-empty"><b>No messages yet</b></div> : list.map((m) => (
+        <div key={m.id} className={`ev-panel ${m.done ? "is-done" : ""}`}>
+          <div className="ev-line"><span><b>{m.name}</b><small>{dayOf(m.created_at)}, {timeOf(m.created_at)}</small></span>
+            <button className="btn btn-plain btn-xs" onClick={() => api("POST", `/messages/${m.id}/done`, { done: !m.done }).then(load, (e) => setError(e.message))}>{m.done ? "Reopen" : "Mark done"}</button></div>
+          <p className="ev-pre">{m.message}</p>
+          <p className="small"><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <> · <a href={`tel:${m.phone.replace(/[^+\d]/g, "")}`}>{m.phone}</a></>}</p></div>))}
+    </div>
+  );
+}

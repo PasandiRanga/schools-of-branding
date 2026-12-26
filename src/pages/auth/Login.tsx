@@ -1,10 +1,11 @@
+import { ONLINE_BOOKING } from "../../config";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase, errorMessage } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 
 /** Only allow same-site redirects after login. */
-export const safeNext = (v: string | null) => (v && v.startsWith("/") && !v.startsWith("//") ? v : "/account");
+export const safeNext = (v: string | null) => (v && v.startsWith("/") && !v.startsWith("//") ? v : ONLINE_BOOKING ? "/account" : "/start");
 
 export default function Login() {
   const [params] = useSearchParams();
@@ -53,8 +54,8 @@ export default function Login() {
 
   return (
     <div className="app-page container app-page--narrow">
-      <h1 className="app-title">Welcome back</h1>
-      <p className="app-sub">Log in to join programmes and see your passes.</p>
+      <h1 className="app-title">{ONLINE_BOOKING ? "Welcome back" : "Staff login"}</h1>
+      <p className="app-sub">{ONLINE_BOOKING ? "Log in to join programmes and see your passes." : "For the Schools of Branding team."}</p>
       <form className="card auth-card" style={{ marginTop: "1.6rem" }} onSubmit={onSubmit}>
         {error && <div className="alert alert-error">{error}</div>}
         {info && <div className="alert alert-ok">{info}</div>}
@@ -72,9 +73,11 @@ export default function Login() {
         <p className="auth-switch">
           <button type="button" onClick={forgot} className="linklike">Forgot password?</button>
         </p>
-        <p className="auth-switch">
-          New here? <Link to={`/signup?next=${encodeURIComponent(next)}`}>Create an account</Link>
-        </p>
+        {ONLINE_BOOKING && (
+          <p className="auth-switch">
+            New here? <Link to={`/signup?next=${encodeURIComponent(next)}`}>Create an account</Link>
+          </p>
+        )}
       </form>
     </div>
   );

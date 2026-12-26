@@ -2,6 +2,8 @@
 
 Everything is built and live on Supabase (free tier, Mumbai). Five things need **you**, because they involve your accounts, keys or bank details.
 
+> **Switched off for now.** This guide covers the old Supabase bookings. The live admin area uses Neon: see [NEON_SETUP.md](NEON_SETUP.md).
+
 ## 1. Make yourself the first admin (2 min)
 
 1. Open the site and **Create account** with your email. Confirm it from your inbox.

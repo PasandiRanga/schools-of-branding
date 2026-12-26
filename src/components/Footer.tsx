@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING, PAGES_ON, pageLink } from "../config";
 import { Link } from "react-router-dom";
 import { Instagram, Facebook, Linkedin, Youtube, Music2 } from "lucide-react";
 import { BUSINESS, NAV_LINKS, SOCIAL_LINKS } from "../data/content";
@@ -15,7 +16,7 @@ export default function Footer() {
   return (
     <footer className="footer">
       <div className="container">
-        <div className="footer__top">
+        <div className={`footer__top ${ONLINE_BOOKING ? "" : "footer__top--three"}`}>
           <div className="footer__brand">
             <img src="/brand/logo-white.png" alt="Schools of Branding" />
             <p>
@@ -37,36 +38,40 @@ export default function Footer() {
           <div className="footer__col">
             <h4>Explore</h4>
             {NAV_LINKS.map((l) => (
-              <Link key={l.to} to={l.to}>
+              <Link key={l.to} to={pageLink(l.to)}>
                 {l.label}
               </Link>
             ))}
           </div>
 
-          <div className="footer__col">
-            <h4>Account</h4>
-            <Link to="/signup">Create account</Link>
-            <Link to="/login">Log in</Link>
-            <Link to="/account">My account</Link>
-            <Link to="/passes">My passes</Link>
-          </div>
+          {ONLINE_BOOKING && (
+            <div className="footer__col">
+              <h4>Account</h4>
+              <Link to="/signup">Create account</Link>
+              <Link to="/login">Log in</Link>
+              <Link to="/account">My account</Link>
+              <Link to="/passes">My passes</Link>
+            </div>
+          )}
 
           <div className="footer__col">
             <h4>Get in touch</h4>
             <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
-            {BUSINESS.phone && <a href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}>{BUSINESS.phone}</a>}
-            <Link to="/contact">Contact form</Link>
-            <Link to="/pricing">Host a session</Link>
+            {BUSINESS.phone && <a href={`tel:${BUSINESS.phone.replace(/\D/g, "").replace(/^0/, "+94")}`}>{BUSINESS.phone}</a>}
+            <Link to={pageLink("/contact")}>{PAGES_ON ? "Contact form" : "Send a message"}</Link>
+            <Link to={pageLink("/pricing")} state={{ topic: "Hosting a session" }}>Host a session</Link>
           </div>
         </div>
 
         <div className="footer__bottom">
           <span>© {new Date().getFullYear()} Schools of Branding. All rights reserved.</span>
-          <span className="footer__legal">
-            <Link to="/terms">Terms</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/refunds">Refunds</Link>
-          </span>
+          {PAGES_ON && (
+            <span className="footer__legal">
+              <Link to="/terms">Terms</Link>
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/refunds">Refunds</Link>
+            </span>
+          )}
         </div>
       </div>
     </footer>

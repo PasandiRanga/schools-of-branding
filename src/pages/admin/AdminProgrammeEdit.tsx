@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING } from "../../config";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorMessage } from "../../lib/supabase";
@@ -151,7 +152,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!f.title.trim()) return fail("Give the programme a title.", "title");
+    if (!f.title.trim()) return fail("Give the event a title.", "title");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug))
       return fail("The link name can only use lowercase letters, numbers and dashes, like brand-bootcamp.", "slug");
     const starts = fromLocalInput(f.starts_at);
@@ -159,7 +160,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
     if (!starts) return fail("Pick a start date and a start time.", "start");
     if (f.ends_at && !ends) return fail("Pick both a date and a time for the end, or clear it.", "end");
     if (past && new Date(starts).getTime() > Date.now())
-      return fail("A past event needs a date that has already passed. For a future date, use New programme.", "start");
+      return fail("A past event needs a date that has already passed. For a future date, use New event.", "start");
     if (ends && ends <= starts) return fail("The end time must be after the start time.", "end");
     if (f.mode !== "online" && !f.venue.trim() && f.status === "published")
       return fail("Add a venue, or set the format to Online.", "venue");
@@ -167,7 +168,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
       return fail("The meeting link should start with https://", "link");
     const price = Number(f.price_lkr || 0);
     if (!Number.isFinite(price) || price < 0) return fail("Price must be 0 (free) or more.", "price");
-    if (price > 0 && price < 50) return fail("Paid programmes must cost at least LKR 50 (PayHere's minimum). Use 0 for free.", "price");
+    if (ONLINE_BOOKING && price > 0 && price < 50) return fail("Paid events must cost at least LKR 50 (PayHere's minimum). Use 0 for free.", "price");
     if (f.capacity && !(parseInt(f.capacity, 10) >= 1)) return fail("Seats must be 1 or more, or leave it empty for unlimited.", "cap");
 
     if (!isNew && f.status === "cancelled" && savedStatus !== "cancelled") {
@@ -176,11 +177,14 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
         .select("id", { count: "exact", head: true })
         .eq("programme_id", id!)
         .in("status", ["confirmed", "pending_approval", "pending_payment"]);
+      const { count: customers } = await supabase
+        .from("registrations").select("id", { count: "exact", head: true }).eq("programme_id", id!).eq("status", "active");
       const n = count ?? 0;
+      const called = customers ? `${customers} registered customer${customers === 1 ? "" : "s"} won't be told automatically, so call them. Their passes stop working. ` : "";
       const ok = confirm(
-        n > 0
-          ? `Cancel this programme? ${n === 1 ? "The 1 booking" : `All ${n} bookings`} will be cancelled, everyone gets an email, and people who paid are listed under "Refund due". This can't be undone.`
-          : "Cancel this programme? It stays visible as Cancelled and can't be booked.",
+        called + (n > 0
+          ? `Cancel this event? ${n === 1 ? "The 1 booking" : `All ${n} bookings`} will be cancelled, everyone gets an email, and people who paid are listed under "Refund due". This can't be undone.`
+          : "Cancel this event? It stays visible as Cancelled."),
       );
       if (!ok) return;
     }
@@ -219,8 +223,8 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
       }
     } catch (err) {
       const msg = errorMessage(err);
-      if (msg.includes("programmes_slug_key")) fail("Another programme already uses that link name. Change it a little.", "slug");
-      else if (/row-level security|permission denied/i.test(msg)) fail("Your account isn't allowed to save programmes. Log out and back in, or ask another admin to check your access.");
+      if (msg.includes("programmes_slug_key")) fail("Another event already uses that link name. Change it a little.", "slug");
+      else if (/row-level security|permission denied/i.test(msg)) fail("Your account isn't allowed to save events. Log out and back in, or ask another admin to check your access.");
       else fail(`Couldn't save: ${msg}`);
     } finally {
       setBusy(false);
@@ -228,10 +232,10 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
   }
 
   async function remove() {
-    if (!confirm("Delete this programme? This only works if nobody has booked it. Otherwise set it to Cancelled.")) return;
+    if (!confirm("Delete this event? This only works if it has no customers. Otherwise set it to Cancelled.")) return;
     const { error } = await supabase.from("programmes").delete().eq("id", id!);
     if (error) {
-      setError(error.code === "23503" ? "People have booked this programme, so it can't be deleted. Set its status to Cancelled instead." : errorMessage(error));
+      setError(error.code === "23503" ? "This event has customers, so it can't be deleted. Set its status to Cancelled instead." : errorMessage(error));
       return;
     }
     navigate("/admin");
@@ -245,8 +249,8 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
   return (
     <form onSubmit={onSubmit} noValidate className="app-page--mid" style={{ margin: 0 }}>
       <div className="app-head">
-        <h1 className="app-title">{past ? "Add a past event" : isNew ? "New programme" : isPast ? "Edit past event" : "Edit programme"}</h1>
-        {!isNew && <Link className="btn btn-ghost btn-sm" to={`/admin/programmes/${id}/attendees`}>Attendees</Link>}
+        <h1 className="app-title">{past ? "Add a past event" : isNew ? "New event" : isPast ? "Edit past event" : "Edit event"}</h1>
+        {!isNew && <Link className="btn btn-ghost btn-sm" to={`/admin/programmes/${id}/customers`}>Customers</Link>}
       </div>
       {saved && (
         <div className="alert alert-ok">
@@ -255,8 +259,8 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
             <Link to={`/programmes/${f.slug}`}>View public page</Link>
           ) : f.status === "cancelled" ? (
             <>
-              It's cancelled: attendees have been emailed and any refunds due are on the{" "}
-              <Link to={`/admin/programmes/${id}/attendees`}>attendee list</Link>.
+              It's cancelled. Call the people on the{" "}
+              <Link to={`/admin/programmes/${id}/customers`}>customer list</Link> to let them know.
             </>
           ) : (
             "It's a draft, so only admins can see it."
@@ -391,7 +395,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
           <label htmlFor="status">Status</label>
           <select id="status" value={f.status} onChange={set("status")}>
             <option value="draft">Draft (hidden)</option>
-            <option value="published">{isPast ? "Published (visible to everyone)" : "Published (open for booking)"}</option>
+            <option value="published">{isPast ? "Published (visible to everyone)" : "Published (shown on the website)"}</option>
             {!past && <option value="cancelled">Cancelled</option>}
           </select>
         </div>
@@ -400,7 +404,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
       {uploading && <div className="alert alert-info" role="status" style={{ marginTop: "1.4rem" }}>{uploading}</div>}
       {error && <div className="alert alert-error" role="alert" style={{ marginTop: "1.4rem" }}>{error}</div>}
       <div className="row" style={{ marginTop: "1.4rem" }}>
-        <button className="btn btn-primary" disabled={busy || Boolean(uploading)}>{busy ? "Saving…" : past ? "Add event" : isNew ? "Create programme" : "Save changes"}</button>
+        <button className="btn btn-primary" disabled={busy || Boolean(uploading)}>{busy ? "Saving…" : past ? "Add event" : isNew ? "Create event" : "Save changes"}</button>
         {!isNew && <button type="button" className="btn btn-danger btn-sm" onClick={remove}>Delete</button>}
       </div>
     </form>

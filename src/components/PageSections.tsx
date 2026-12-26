@@ -176,6 +176,9 @@ Topic:
 Preferred date: 
 Online or at our venue (where): 
 Number of people: `
+    : params.get("event")
+    ? `I'd like to register for: ${params.get("event")!.slice(0, 150)}
+Number of people: `
     : "";
   const initialTopic = TOPICS.find((t) => t.toLowerCase() === askedTopic?.toLowerCase()) ?? "A programme";
 

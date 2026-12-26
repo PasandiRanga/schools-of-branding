@@ -34,12 +34,15 @@ export default function AdminTeam() {
   return (
     <div className="app-page--mid">
       <h1 className="app-title">Admins</h1>
-      <p className="app-sub">Admins can create programmes, see attendees, approve bank slips and check people in.</p>
+      <p className="app-sub">Admins can create events, register customers, record payments and scan passes.</p>
       {msg && <div className={`alert alert-${msg.kind}`} style={{ marginTop: "1rem" }}>{msg.text}</div>}
 
       <form className="card" style={{ marginTop: "1.4rem" }} onSubmit={add}>
         <h2>Add an admin</h2>
-        <p className="muted small" style={{ marginBottom: "0.8rem" }}>They need to create an account on the site first.</p>
+        <p className="muted small" style={{ marginBottom: "0.8rem" }}>
+          First send them this link to create a staff account: <strong className="break">{`${window.location.origin}/signup`}</strong>.
+          Once they've confirmed their email, add that email here.
+        </p>
         <div className="row">
           <div className="field" style={{ flex: "1 1 220px", margin: 0 }}>
             <input type="email" placeholder="team-member@email.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />

@@ -3,17 +3,12 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Download } from "lucide-react";
 import { supabase, callFunction, errorMessage, type Booking, type Profile, type Programme } from "../../lib/supabase";
 import type { Enums } from "../../lib/database.types";
+import { downloadCsv } from "../../lib/csv";
 import { bookingRef } from "../../lib/payhere";
 import { bookingBadge, bookingStatusLabel, formatDateTime, formatLKR, holdExpired, METHOD_LABEL } from "../../lib/format";
 
 type Row = Booking & { profile?: Pick<Profile, "full_name" | "email" | "phone"> };
 type Filter = "all" | Enums<"booking_status"> | "checked_in" | "expired" | "refund_due";
-
-const csvCell = (v: unknown) => {
-  let s = String(v ?? "");
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheet formula injection
-  return `"${s.replace(/"/g, '""')}"`;
-};
 
 export default function AdminAttendees() {
   const { id = "" } = useParams();
@@ -150,13 +145,8 @@ export default function AdminAttendees() {
     const lines = shown.map((r) => [
       r.profile?.full_name, r.profile?.email, r.profile?.phone, bookingStatusLabel(r), METHOD_LABEL[r.payment_method],
       r.amount_lkr, r.ticket_code, bookingRef(r.id), formatDateTime(r.created_at), r.checked_in_at ? formatDateTime(r.checked_in_at) : "",
-    ].map(csvCell).join(","));
-    const blob = new Blob(["\uFEFF" + [head.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${programme?.slug || "attendees"}-attendees.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    ]);
+    downloadCsv(`${programme?.slug || "attendees"}-attendees.csv`, [head, ...lines]);
   }
 
   if (rows === null) return <p className="muted">Loading…</p>;

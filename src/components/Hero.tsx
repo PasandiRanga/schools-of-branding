@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import CallButton from "./CallButton";
+import { pageLink } from "../config";
 import { HERO_PHOTOS } from "../data/content";
 
 export default function Hero() {
@@ -28,12 +30,10 @@ export default function Hero() {
       </p>
 
       <div className="hero__cta reveal" data-delay="180">
-        <Link to="/programmes#upcoming" className="btn btn-primary">
-          Join a free session
+        <Link to={pageLink("/events")} className="btn btn-primary">
+          Join a session
         </Link>
-        <Link to="/programmes" className="btn btn-ghost">
-          Browse programmes
-        </Link>
+        <CallButton className="btn-ghost" label="Contact" />
       </div>
 
       <div className="hero__gallery reveal" data-delay="240">

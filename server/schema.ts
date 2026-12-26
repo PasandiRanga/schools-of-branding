@@ -1,0 +1,127 @@
+/** Each entry runs once, in order. Only ever add to the end of this list. */
+export const MIGRATIONS: string[][] = [
+  [
+    `create table users (
+      id uuid primary key default gen_random_uuid(),
+      email text not null unique check (email = lower(email)),
+      name text not null,
+      password_hash text not null,
+      role text not null check (role in ('admin', 'staff')),
+      created_at timestamptz not null default now()
+    )`,
+    `create table sessions (
+      token_hash text primary key,
+      user_id uuid not null references users (id) on delete cascade,
+      expires_at timestamptz not null
+    )`,
+    `create index sessions_user_idx on sessions (user_id)`,
+    `create table attempts (key text not null, at timestamptz not null default now())`,
+    `create index attempts_key_idx on attempts (key, at)`,
+    `create table images (
+      id uuid primary key default gen_random_uuid(),
+      data bytea not null,
+      created_at timestamptz not null default now()
+    )`,
+    `create table events (
+      id uuid primary key default gen_random_uuid(),
+      title text not null,
+      status text not null default 'draft' check (status in ('draft', 'live', 'cancelled')),
+      starts_at timestamptz,
+      ends_at timestamptz,
+      category text,
+      online boolean not null default false,
+      location text,
+      description text,
+      agenda text,
+      pass_note text,
+      age_limit int,
+      price numeric(10,2) not null default 0 check (price >= 0),
+      capacity int check (capacity > 0),
+      image_id uuid references images (id) on delete set null,
+      guest_seq int not null default 0,
+      created_by uuid references users (id) on delete set null,
+      created_at timestamptz not null default now()
+    )`,
+    `create table event_staff (
+      event_id uuid not null references events (id) on delete cascade,
+      user_id uuid not null references users (id) on delete cascade,
+      primary key (event_id, user_id)
+    )`,
+    `create index event_staff_user_idx on event_staff (user_id)`,
+    `create table invites (
+      id uuid primary key default gen_random_uuid(),
+      kind text not null check (kind in ('admin', 'staff', 'reset')),
+      email text not null,
+      event_id uuid references events (id) on delete cascade,
+      token_hash text not null unique,
+      expires_at timestamptz not null,
+      created_at timestamptz not null default now()
+    )`,
+    `create table guests (
+      id uuid primary key default gen_random_uuid(),
+      event_id uuid not null references events (id) on delete restrict,
+      number int not null,
+      code text not null unique,
+      name text not null check (char_length(btrim(name)) between 1 and 120),
+      email text,
+      phone text,
+      notes text,
+      price numeric(10,2) not null default 0 check (price >= 0),
+      pay_rev int not null default 0,
+      source text not null default 'added' check (source in ('added', 'import', 'walkin')),
+      checked_in_at timestamptz,
+      checked_in_by uuid references users (id) on delete set null,
+      pass_status text not null default 'none' check (pass_status in ('none', 'sent', 'failed')),
+      pass_sent_at timestamptz,
+      removed_at timestamptz,
+      created_at timestamptz not null default now(),
+      unique (event_id, number)
+    )`,
+    `create table payments (
+      id uuid primary key default gen_random_uuid(),
+      guest_id uuid not null references guests (id) on delete cascade,
+      amount numeric(10,2) not null check (amount > 0),
+      method text not null check (method in ('cash', 'bank_transfer', 'card', 'other')),
+      taken_by uuid references users (id) on delete set null,
+      at timestamptz not null default now()
+    )`,
+    `create index payments_guest_idx on payments (guest_id)`,
+    `create table messages (
+      id uuid primary key default gen_random_uuid(),
+      name text not null, email text not null, phone text, message text not null,
+      done boolean not null default false,
+      created_at timestamptz not null default now()
+    )`,
+  ],
+  [`alter table events add column if not exists map_url text`],
+  [
+    // A programme is a course: what is taught. An event is one date and place where it is held.
+    `create table programmes (
+      id uuid primary key default gen_random_uuid(),
+      title text not null,
+      live boolean not null default true,
+      position int not null default 0,
+      summary text,
+      details text,
+      content text,
+      outcomes text,
+      level text,
+      duration text,
+      format text,
+      icon text,
+      image_id uuid references images (id) on delete set null,
+      image_url text,
+      created_at timestamptz not null default now()
+    )`,
+    // The programmes the home page used to have built in, so admins start with something to edit.
+    `insert into programmes (id, position, title, summary, details, outcomes, level, format, icon, image_url) values
+      ('50b00000-0000-4000-8000-000000000001', 0, 'Brand Strategy', 'Position, name and shape a brand that people remember: purpose, voice, identity and the story that holds it together.', 'Position, name and shape a brand that people remember. We cover purpose, voice, identity and the story that holds everything together.', E'A clear brand purpose & positioning\nYour brand voice and personality\nA simple visual identity direction\nA one-page brand story to build on', 'Beginner friendly', 'Online & in-person', 'Sparkles', 'https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=800&q=70'),
+      ('50b00000-0000-4000-8000-000000000002', 1, 'Marketing Foundations', 'Understand your audience, build campaigns that convert, and learn the practical marketing playbook every founder needs.', 'Understand your audience, build campaigns that convert and learn the practical marketing playbook every founder needs from day one.', E'Know and map your ideal customer\nA simple, repeatable campaign plan\nChannels that fit your budget\nMetrics that actually matter', 'Beginner friendly', 'Online & in-person', 'Megaphone', 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=70'),
+      ('50b00000-0000-4000-8000-000000000003', 2, 'Content Creation', 'Plan, write and produce content that earns attention: photography, copy, video and the systems to stay consistent.', 'Plan, write and produce content that earns attention: photography, copy, video and the systems that keep you consistent.', E'A content plan you can keep up with\nWriting and shooting fundamentals\nEditing on tools you already own\nA month of content, ready to post', 'All levels', 'Online & in-person', 'PenTool', 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=70'),
+      ('50b00000-0000-4000-8000-000000000004', 3, 'Social Media Handling', 'Grow and manage real communities across platforms, from calendars and analytics to engagement that actually sticks.', 'Grow and manage real communities across platforms: calendars, analytics and engagement that actually sticks.', E'A platform-by-platform strategy\nA posting calendar & workflow\nCommunity management basics\nReading analytics with confidence', 'All levels', 'Online & in-person', 'Share2', 'https://images.unsplash.com/photo-1611926653458-09294b3142bf?auto=format&fit=crop&w=800&q=70'),
+      ('50b00000-0000-4000-8000-000000000005', 4, 'Packaging Design', 'Turn a product into a shelf-stopping experience: materials, structure and design that sells before a word is read.', 'Turn a product into a shelf-stopping experience: materials, structure and design that sells before a word is read.', E'Packaging that fits your brand\nMaterials & structure basics\nWorking with printers & suppliers\nA packaging concept to test', 'Intermediate', 'In-person', 'Package', 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=800&q=70'),
+      ('50b00000-0000-4000-8000-000000000006', 5, 'Launch Your Business', 'Bring it all together in a guided programme that takes your idea from concept to a brand ready to meet its market.', 'Bring it all together in a guided programme that takes your idea from concept to a brand ready to meet its market.', E'A complete brand toolkit\nA go-to-market plan\nLaunch content ready to ship\nMentor feedback at every step', 'Capstone', 'Online & in-person', 'Rocket', 'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=800&q=70')
+      on conflict (id) do nothing`,
+    `alter table events add column if not exists programme_id uuid references programmes (id) on delete set null`,
+  ],
+];

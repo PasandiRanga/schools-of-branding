@@ -1,9 +1,9 @@
+import { ONLINE_BOOKING, pageLink } from "../config";
 import { Link } from "react-router-dom";
-import { useAuth } from "../lib/auth";
+import CallButton from "./CallButton";
 
 /** Closing call to action. `host` is the version for people inviting us to run a session. */
 export default function ContactCTA({ host = false }: { host?: boolean }) {
-  const { user } = useAuth();
   return (
     <section className="section" id="contact">
       <div className="container">
@@ -12,26 +12,26 @@ export default function ContactCTA({ host = false }: { host?: boolean }) {
           <p>
             {host
               ? "Tell us who you'd like to teach and what they need. We'll suggest a topic and a format that fits."
+              : !ONLINE_BOOKING
+              ? "Call us and we'll reserve your seat and send you a QR pass for the event."
               : "Create a free account to join programmes, claim first-come free sessions, get your meeting links and reserve seats for in-person workshops. Have a question first? Reach out, we'd love to help."}
           </p>
           <div className="cta__actions">
             {host ? (
-              <Link to="/contact?topic=Hosting%20a%20session#message-form" className="btn btn-accent">
+              <Link to={pageLink("/contact?topic=Hosting%20a%20session#message-form")} className="btn btn-accent">
                 Talk to us
               </Link>
             ) : (
               <>
-                {user ? (
-                  <Link to="/programmes#upcoming" className="btn btn-accent">
-                    Find a programme
-                  </Link>
+                {!ONLINE_BOOKING ? (
+                  <CallButton className="btn-accent" label="Contact to register:" />
                 ) : (
                   <Link to="/signup" className="btn btn-accent">
                     Create your account
                   </Link>
                 )}
-                <Link to="/contact" className="btn btn-ghost">
-                  Contact us
+                <Link to={pageLink("/contact")} className="btn btn-ghost">
+                  {ONLINE_BOOKING ? "Contact us" : "Send a message"}
                 </Link>
               </>
             )}

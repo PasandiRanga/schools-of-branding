@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING } from "../config";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, MapPin } from "lucide-react";
@@ -70,7 +71,7 @@ export function ProgrammeTile({ p, seatsLeft }: { p: Programme; seatsLeft: numbe
         )}
         <div className="prog-tile__foot">
           <span className="price">{formatLKR(p.price_lkr)}</span>
-          <span className="btn btn-primary btn-sm">{full ? "View" : "Join"}</span>
+          <span className="btn btn-primary btn-sm">{full ? "View" : ONLINE_BOOKING ? "Join" : "Register"}</span>
         </div>
       </div>
     </Link>

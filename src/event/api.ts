@@ -1,0 +1,79 @@
+export type User = { id: string; email: string; name: string; role: "admin" | "staff" };
+export type Me = { user: User | null; needsSetup: boolean; mail: boolean; localDb: boolean };
+export type Ev = {
+  id: string; title: string; status: "draft" | "live" | "cancelled"; starts_at: string | null; ends_at: string | null;
+  programme_id: string | null; online: boolean; location: string | null; description: string | null; agenda: string | null;
+  pass_note: string | null; age_limit: number | null; price: number; capacity: number | null; image_id: string | null; map_url: string | null;
+  guests?: number; checked_in?: number;
+};
+/** What anyone can see on the home page. */
+export type PublicEvent = Pick<Ev, "id" | "title" | "starts_at" | "ends_at" | "programme_id" | "online" | "location" | "map_url" | "description" | "agenda" | "age_limit" | "price" | "image_id"> & { full: boolean; programme: string | null };
+/** A course: what is taught. Its dates are events. */
+export type Programme = {
+  id: string; title: string; live: boolean; summary: string | null; details: string | null; content: string | null; outcomes: string | null;
+  level: string | null; duration: string | null; format: string | null; icon: string | null; image_id: string | null; image_url: string | null; events?: number;
+};
+export type HomeData = { programmes: Programme[]; next: PublicEvent[]; past: PublicEvent[] };
+export const lines = (t: string | null) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+/** What door staff receive. */
+export type DoorGuest = {
+  id: string; number: number; code: string; name: string; price: number; paid: number;
+  checked_in_at: string | null; removed_at: string | null;
+};
+export type Guest = DoorGuest & {
+  event_id: string; email: string | null; phone: string | null; notes: string | null; source: "added" | "import" | "walkin";
+  pass_status: "none" | "sent" | "failed"; pass_sent_at: string | null; created_at: string;
+};
+export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
+export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;
+export type Method = keyof typeof METHODS;
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public data: Record<string, unknown> = {}) {
+    super(message);
+  }
+}
+/** Status 0 means the phone couldn't reach the server at all. */
+export async function api<T = { ok: true }>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      method,
+      headers: { "x-sob": "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch {
+    throw new ApiError(0, "No connection. Check the internet and try again.");
+  }
+  const data = await r.json().catch(() => null);
+  if (!r.ok || data === null) throw new ApiError(r.status, data?.error ?? "Something went wrong. Please try again.", data ?? {});
+  return data as T;
+}
+
+export const lkr = (n: number) => `LKR ${Number(n).toLocaleString("en-LK", { maximumFractionDigits: 2 })}`;
+export const due = (g: { price: number; paid: number }) => Math.max(0, Math.round((g.price - g.paid) * 100) / 100);
+export const num = (n: number) => String(n).padStart(3, "0");
+export const photoOf = (p: Pick<Programme, "image_id" | "image_url">) => (p.image_id ? imageUrl(p.image_id) : p.image_url);
+export const imageUrl = (id: string) => `/api/images/${id}`;
+export const payState = (g: { price: number; paid: number }): [string, string] =>
+  g.price === 0 ? ["Free", "badge-blue"] : due(g) === 0 ? ["Fully paid", "badge-green"] : g.paid > 0 ? ["Part paid", "badge-yellow"] : ["Not paid", "badge-red"];
+
+const TZ = "Asia/Colombo";
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("en-GB", { timeZone: TZ, ...o });
+export const timeOf = (iso: string) => fmt(iso, { hour: "2-digit", minute: "2-digit" });
+export const dayOf = (iso: string) => fmt(iso, { day: "numeric", month: "short", year: "numeric" });
+/** Runs over more than one day, so the last day has to be shown too. */
+const longEvent = (from: string, to: string) => new Date(to).getTime() - new Date(from).getTime() > 18 * 36e5;
+export const whenOf = (e: { starts_at: string | null; ends_at: string | null }) =>
+  e.starts_at
+    ? `${fmt(e.starts_at, { day: "numeric", month: "long", year: "numeric" })} · ${timeOf(e.starts_at)}${e.ends_at ? ` to ${longEvent(e.starts_at, e.ends_at) ? `${fmt(e.ends_at, { day: "numeric", month: "long" })}, ` : ""}${timeOf(e.ends_at)}` : ""}`
+    : "Date not set";
+/** Only the day, or the first and last day. Used for past events. */
+export const daysOf = (e: { starts_at: string | null; ends_at: string | null }) => {
+  const long: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" };
+  if (!e.starts_at) return "";
+  return e.ends_at && longEvent(e.starts_at, e.ends_at) ? `${fmt(e.starts_at, { day: "numeric", month: "long" })} to ${fmt(e.ends_at, long)}` : fmt(e.starts_at, long);
+};
+export const placeOf = (e: { online: boolean; location: string | null }) => e.location || (e.online ? "Online" : "");
+export const isOver = (e: Pick<Ev, "starts_at" | "ends_at">) => Boolean(e.starts_at) && new Date(e.ends_at ?? new Date(e.starts_at!).getTime() + 6 * 36e5).getTime() < Date.now();
