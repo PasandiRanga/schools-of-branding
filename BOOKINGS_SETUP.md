@@ -53,7 +53,7 @@ Supabase → **Edge Functions → Secrets**, add:
 | `PAYHERE_MODE` | `sandbox` while testing, `live` when ready |
 | `RESEND_API_KEY` | from resend.com → API Keys |
 | `TICKET_FROM_EMAIL` | e.g. `Schools of Branding <tickets@schoolsofbranding.lk>` |
-| `CONTACT_INBOX_EMAIL` | where contact form messages are emailed (and where attendees' replies to cancellation emails go), e.g. `hello@schoolsofbranding.com` |
+| `CONTACT_INBOX_EMAIL` | where contact form messages are emailed (and where attendees' replies to cancellation emails go), e.g. `schoolsofbranding.info@gmail.com` |
 
 The `notify` function (programme cancelled emails + contact form alerts) uses the same Resend secrets. Without them, nothing is emailed, but everything is still saved: messages appear under **Admin › Messages** and refunds under **Refund due** on each programme's attendee list.
 

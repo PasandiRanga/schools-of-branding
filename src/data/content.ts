@@ -26,7 +26,7 @@ export const SOCIAL_LINKS = {
 /* Public contact details, also used on the policy pages. */
 export const BUSINESS = {
   name: "Schools of Branding",
-  email: "hello@schoolsofbranding.com",
+  email: "schoolsofbranding.info@gmail.com",
   phone: "070 732 3331",
   address: "", // e.g. "No. 1, Example Road, Colombo 03, Sri Lanka"
 };
@@ -364,7 +364,7 @@ export const CONTACT_METHODS = [
   {
     icon: "Mail",
     title: "Email us",
-    detail: "hello@schoolsofbranding.com",
+    detail: "schoolsofbranding.info@gmail.com",
     sub: "We reply within a day, usually sooner.",
   },
   {
