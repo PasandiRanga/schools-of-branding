@@ -56,7 +56,7 @@ export default function Footer() {
 
           <div className="footer__col">
             <h4>Get in touch</h4>
-            <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+            <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email.split("@")[0]}<wbr />@{BUSINESS.email.split("@")[1]}</a>
             <Link to={pageLink("/contact")}>{PAGES_ON ? "Contact form" : "Send a message"}</Link>
             <Link to={pageLink("/pricing")} state={{ topic: "Hosting a session" }}>Host a session</Link>
           </div>

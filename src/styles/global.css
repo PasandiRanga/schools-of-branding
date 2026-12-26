@@ -670,6 +670,16 @@ button.prog-card__tag::after {
   position: relative;
   overflow: hidden;
 }
+.contact-form--sent {
+  padding-block: 2.5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.contact-form--sent svg {
+  margin: 0 auto 1rem;
+  color: var(--sage-green);
+}
 .contact-form h2 {
   margin-bottom: 1rem;
   font-size: var(--fs-h3);
@@ -1089,7 +1099,7 @@ button.prog-card__tag::after {
   width: auto;
   max-width: none;
   height: 120%;
-  transform: translateX(-50%);
+  transform: translateX(-55%);
   filter: drop-shadow(0 8px 20px rgba(20, 27, 36, 0.45));
 }
 .mentor:nth-child(even) .mentor__stage img {
@@ -1099,7 +1109,7 @@ button.prog-card__tag::after {
 @media (min-width: 821px) {
   .mentors {
     gap: 6.25rem;
-    padding-top: 1.75rem; /* room for the heads above the first panel */
+    padding-top: 3.5rem; /* room for the heads above the first panel */
   }
   .mentor__stage img {
     max-height: 46vw; /* stay inside the panel on small tablets */

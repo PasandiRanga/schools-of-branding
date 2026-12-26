@@ -9,7 +9,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.ch
 const lines = (s: unknown) => esc(s).replace(/\r?\n/g, "<br>");
 
 type Attachment = { filename: string; content: Buffer; contentType: string; cid?: string };
-async function send(to: string, subject: string, html: string, text: string, attachments: Attachment[] = []) {
+async function send(to: string, subject: string, html: string, text: string, attachments: Attachment[] = [], replyTo?: { name: string; address: string }) {
   if (!mailReady()) throw new HttpError(503, "Email isn't set up yet. Add SMTP_USER and SMTP_PASS first.");
   const port = Number(process.env.SMTP_PORT || 465);
   const t = nodemailer.createTransport({
@@ -19,7 +19,7 @@ async function send(to: string, subject: string, html: string, text: string, att
   });
   await t.sendMail({
     from: { name: "Schools of Branding", address: process.env.MAIL_FROM || process.env.SMTP_USER! },
-    to, subject, html, text, attachments,
+    to, subject, html, text, attachments, replyTo,
   });
 }
 
@@ -69,6 +69,15 @@ export const sendAnnouncement = (g: Row, e: Row, subject: string, message: strin
 <p style="font-size:15px;color:#46515d;margin:0 0 22px">${esc(e.title)} · ${esc(whenText(e))}</p>
 <div style="background:#fff;border-radius:18px;padding:22px;text-align:left;font-size:16px;line-height:1.6">Hi ${esc(g.name)},<br><br>${lines(message)}</div>`),
   `Hi ${g.name},\n\n${message}\n\n${e.title}\nSchools of Branding`);
+
+/** A contact form message, sent to the business inbox. Pressing Reply there answers the visitor. */
+export const sendContact = (m: { name: string; email: string; phone: string | null; message: string }) =>
+  send(process.env.CONTACT_EMAIL || "schoolsofbranding.info@gmail.com", `Website message from ${m.name}`,
+    page(`<h1 style="font-size:26px;margin:0 0 18px">New message from the website</h1>
+<div style="background:#fff;border-radius:18px;padding:22px;text-align:left;font-size:16px;line-height:1.6"><strong>${esc(m.name)}</strong><br>
+<a href="mailto:${esc(m.email)}" style="color:#1b75bc">${esc(m.email)}</a>${m.phone ? `<br>${esc(m.phone)}` : ""}<br><br>${lines(m.message)}</div>
+<p style="font-size:14px;color:#46515d;margin:18px 0 0">Reply to this email to answer ${esc(m.name)}.</p>`),
+    `${m.name}\n${m.email}${m.phone ? `\n${m.phone}` : ""}\n\n${m.message}`, [], { name: m.name, address: m.email });
 
 export const sendLink = (to: string, subject: string, body: string, button: string, url: string) =>
   send(to, subject, page(`<p style="font-size:17px;line-height:1.6">${esc(body)}</p>

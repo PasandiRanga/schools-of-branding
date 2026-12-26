@@ -4,7 +4,7 @@ import {
   checkPassword, currentUser, endSession, hashPassword, HttpError, limit, newToken, sameSecret, sha, startSession, type User,
 } from "./auth.js";
 import { isMapUrl } from "./maps.js";
-import { mailReady, sendAnnouncement, sendLink, sendPass } from "./mail.js";
+import { mailReady, sendAnnouncement, sendContact, sendLink, sendPass } from "./mail.js";
 
 type Ctx = { req: Request; user: User; body: Row; p: string[]; ip: string; origin: string };
 type Result = Response | Row | Row[] | void;
@@ -525,7 +525,10 @@ on("POST", "/public/message", "open", async (c) => {
   const name = str(c.body.name, 120, "Name");
   const message = str(c.body.message, 4000, "Message");
   if (!name || !message || message.length < 5) throw bad("Please add your name and a short message.");
-  await q(`insert into messages (name, email, phone, message) values ($1, $2, $3, $4)`, [name, email(c.body.email, true), phone(c.body.phone), message]);
+  const m = { name, email: email(c.body.email, true)!, phone: phone(c.body.phone), message };
+  await q(`insert into messages (name, email, phone, message) values ($1, $2, $3, $4)`, [m.name, m.email, m.phone, m.message]);
+  // It is saved in the admin area by now, so a mail problem must not tell the visitor it failed.
+  if (mailReady()) await sendContact(m).catch((e) => console.error("Contact message saved, but not emailed:", e));
   return { ok: true };
 });
 on("GET", "/messages", "admin", async () => q(`select * from messages order by done, created_at desc limit 300`));

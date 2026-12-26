@@ -48,7 +48,7 @@ export function ContactPage() {
         <div className="container contact-grid">
           <div className="contact-ways">
             <div><Phone size={24} /><span><b>Register by phone</b><CallText label={BUSINESS.phone} /></span></div>
-            <div><Mail size={24} /><span><b>Email us</b><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></span></div>
+            <div><Mail size={24} /><span><b>Email us</b><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email.split("@")[0]}<wbr />@{BUSINESS.email.split("@")[1]}</a></span></div>
           </div>
           <MessageForm />
         </div>

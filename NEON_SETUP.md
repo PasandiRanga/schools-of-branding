@@ -23,6 +23,7 @@ Project > Settings > Environment Variables, for **Production**:
 | `DATABASE_URL` | the Neon connection string |
 | `SMTP_USER` | the business Gmail address |
 | `SMTP_PASS` | the 16 letter app password |
+| `CONTACT_EMAIL` | optional: where contact form messages go. Without it they go to schoolsofbranding.info@gmail.com |
 | `ADMIN_SETUP_CODE` | any long secret you make up, used once in step 4 |
 | `SITE_URL` | `https://schools-of-branding.vercel.app` |
 
