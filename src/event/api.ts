@@ -57,7 +57,7 @@ export const num = (n: number) => String(n).padStart(3, "0");
 export const photoOf = (p: Pick<Programme, "image_id" | "image_url">) => (p.image_id ? imageUrl(p.image_id) : p.image_url);
 export const imageUrl = (id: string) => `/api/images/${id}`;
 export const payState = (g: { price: number; paid: number }): [string, string] =>
-  g.price === 0 ? ["Free", "badge-blue"] : due(g) === 0 ? ["Fully paid", "badge-green"] : g.paid > 0 ? ["Part paid", "badge-yellow"] : ["Not paid", "badge-red"];
+  g.price === 0 ? ["Free", ""] : due(g) === 0 ? ["Fully paid", "is-good"] : g.paid > 0 ? ["Part paid", "is-part"] : ["Not paid", "is-bad"];
 
 const TZ = "Asia/Colombo";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("en-GB", { timeZone: TZ, ...o });

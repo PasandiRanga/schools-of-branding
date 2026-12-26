@@ -84,9 +84,9 @@ async function invite(kind: "admin" | "staff" | "reset", to: string, eventId: st
   return t;
 }
 /** Emails a link if email is set up. The link is returned too, so an admin can always pass it on. */
-async function emailLink(to: string, subject: string, body: string, button: string, url: string) {
+async function emailLink(to: string, subject: string, before: string[], url: string, after: string[]) {
   if (!mailReady()) return false;
-  return sendLink(to, subject, body, button, url).then(() => true, (e) => (console.error("mail", e), false));
+  return sendLink(to, subject, before, url, after).then(() => true, (e) => (console.error("mail", e), false));
 }
 
 /* ---------- accounts ---------- */
@@ -123,8 +123,8 @@ on("POST", "/forgot", "open", async (c) => {
   await limit(`forgot:${c.ip}`, 6);
   if (!mailReady()) throw new HttpError(503, "Email isn't set up yet. Ask another admin for a reset link.");
   if (await one(`select 1 from users where email = $1`, [e]))
-    await emailLink(e, "Reset your password", "Use this link to choose a new password. It works for 2 hours. If you didn't ask for it, ignore this email.",
-      "Choose a new password", link(c, `/join/${await invite("reset", e, null, 2)}`));
+    await emailLink(e, "Your Schools of Branding password", ["Hello,", "You asked to change the password of your Schools of Branding account. You can choose a new one on this page:"],
+      link(c, `/join/${await invite("reset", e, null, 2)}`), ["The link works for 2 hours. If you didn't ask for this, you can ignore this email and your password stays the same."]);
   return { ok: true };
 });
 const findInvite = async (t: string) => {
@@ -185,8 +185,10 @@ on("POST", "/team", "admin", async (c) => {
   const e = email(c.body.email, true)!;
   if (await one(`select 1 from users where email = $1 and role = 'admin'`, [e])) throw new HttpError(409, "They're already an admin.");
   const url = link(c, `/join/${await invite("admin", e, null, 72)}`);
-  const sent = await emailLink(e, "You're invited to run Schools of Branding events",
-    `${c.user.name} invited you to be an admin. The link works for 3 days.`, "Accept the invite", url);
+  const sent = await emailLink(e, `${c.user.name} added you to the Schools of Branding team`,
+    ["Hello,", `${c.user.name} would like you to help manage events and programmes for Schools of Branding. As an admin you can create events, add guests and check them in at the door.`,
+      "To set up your account, open this page and choose a password:"],
+    url, [`The link works for 3 days and is only for ${e}. If you weren't expecting this, please check with ${c.user.name}, or ignore this email and nothing will happen.`]);
   return { sent, url };
 });
 on("POST", "/team/:id/reset", "admin", async (c) => {
@@ -486,8 +488,9 @@ on("POST", "/events/:id/staff", "admin", async (c) => {
   const e = await eventFor(c, c.p[0]);
   const to = email(c.body.email, true)!;
   const url = link(c, `/join/${await invite("staff", to, e.id, 24 * 14)}`);
-  const sent = await emailLink(to, `Help at the door: ${e.title}`,
-    `${c.user.name} added you as door staff for ${e.title}. Accept to scan passes from your own phone.`, "Accept and open the scanner", url);
+  const sent = await emailLink(to, `Helping at the door for ${e.title}`,
+    ["Hello,", `${c.user.name} added you to the door team for ${e.title}. You can scan the guests' passes with your own phone.`, "To get started, open this page:"],
+    url, [`The link works for 14 days and is only for ${to}. If you weren't expecting this, you can ignore this email.`]);
   return { sent, url };
 });
 on("DELETE", "/events/:id/staff/:id", "admin", async (c) => {

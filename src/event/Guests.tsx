@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, Download, FileUp, Mail, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
+import { Ban, Check, Download, FileUp, Mail, MailCheck, MailWarning, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
 import { downloadCsv } from "../lib/csv";
 import { api, ApiError, dayOf, due, lkr, METHODS, num, payState, timeOf, type Ev, type Guest, type Method, type Payment } from "./api";
 import { download, passFile, passText, toBase64, waNumber } from "./pass";
@@ -18,8 +18,19 @@ export const matches = (g: { name: string; number: number; code: string; phone?:
   const digits = t.replace(/\D/g, "").replace(/^(0|94)/, "");
   return `${g.name} ${g.email ?? ""} ${g.code}`.toLowerCase().includes(t) || (digits.length > 5 && (g.phone ?? "").replace(/\D/g, "").includes(digits));
 };
-const passLabel = (g: Guest): [string, string] =>
-  g.removed_at ? ["Removed", "badge-grey"] : g.pass_status === "sent" ? ["Pass sent", "badge-green"] : g.pass_status === "failed" ? ["Email failed", "badge-red"] : ["Pass ready", "badge-grey"];
+const passLabel = (g: Guest) => g.removed_at ? "Removed" : g.pass_status === "sent" ? "Emailed" : g.pass_status === "failed" ? "Email failed" : "Not emailed";
+/** What the guest has paid and still owes, in words and amounts. */
+function Money({ g }: { g: Guest }) {
+  const owed = due(g);
+  if (g.price === 0) return <span>Free</span>;
+  if (!owed) return <span>Paid in full<small>{lkr(g.price)}</small></span>;
+  return <span>{g.paid > 0 ? `${lkr(g.paid)} paid` : "Nothing paid"}<small className="ev-due">{lkr(owed)} due</small></span>;
+}
+function PassState({ g }: { g: Guest }) {
+  const failed = !g.removed_at && g.pass_status === "failed";
+  const Icon = g.removed_at ? Ban : failed ? MailWarning : g.pass_status === "sent" ? MailCheck : Mail;
+  return <span className={`ev-pass ${failed ? "is-bad" : ""}`}><Icon size={18} /><span>{passLabel(g)}{!g.removed_at && g.pass_status === "sent" && g.pass_sent_at && <small>{dayOf(g.pass_sent_at)}</small>}</span></span>;
+}
 
 const TABS = [["all", "All"], ["in", "Checked in"], ["pending", "Pending"], ["list", "Imports & walk ins"], ["owe", "Balance due"], ["removed", "Removed"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -86,7 +97,7 @@ function List({ ev }: { ev: Ev }) {
   const exportCsv = () => downloadCsv(`guests ${ev.title}.csv`.replace(/[\\/:*?"<>|]/g, " "), [
     ["Register number", "Name", "Email", "Phone", "Door code", "Price (LKR)", "Paid (LKR)", "Balance (LKR)", "Payment", "Pass", "Checked in", "Added as", "Notes"],
     ...(guests ?? []).filter((g) => !g.removed_at).sort((a, b) => a.number - b.number).map((g) => [num(g.number), g.name, g.email, g.phone, g.code, g.price, g.paid, due(g), payState(g)[0],
-      passLabel(g)[0], g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "", { added: "Added", import: "Import", walkin: "Walk in" }[g.source], g.notes]),
+      passLabel(g), g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "", { added: "Added", import: "Import", walkin: "Walk in" }[g.source], g.notes]),
   ]);
 
   const total = guests?.filter((g) => !g.removed_at).length ?? 0;
@@ -122,15 +133,15 @@ function List({ ev }: { ev: Ev }) {
                 <button className="btn btn-plain btn-sm" onClick={() => setImporting(true)}>Import a guest list</button></div></>}</div>
           ) : (
             <div className="ev-table ev-guests"><table>
-              <thead><tr><th>Guest</th><th>Payment</th><th>Contact</th><th>Door code</th><th>Status</th><th>Checked in</th></tr></thead>
+              <thead><tr><th>Guest</th><th>Payment</th><th>Contact</th><th>Door code</th><th>Pass</th><th>Checked in</th></tr></thead>
               <tbody>{list.slice(0, shown).map((g) => (
                 <tr key={g.id} className={g.removed_at ? "is-off" : ""}>
                   <td><button className="ev-who" onClick={() => show(g.id)}><i>{g.name.slice(0, 1).toUpperCase()}</i><span><b>{g.name}</b><small>No. {num(g.number)}</small></span></button></td>
-                  <td data-l="Payment"><span><span className={`badge ${payState(g)[1]}`}>{payState(g)[0]}</span>{due(g) > 0 && <small className="ev-due">{lkr(due(g))} due</small>}</span></td>
+                  <td data-l="Payment"><Money g={g} /></td>
                   <td data-l="Contact"><span className="ev-contact">{g.phone && <span>{g.phone}</span>}{g.email && <small>{g.email}</small>}{!g.phone && !g.email && <small>None</small>}</span></td>
                   <td data-l="Door code"><span className="mono">{g.code}</span></td>
-                  <td data-l="Status"><span className={`badge ${passLabel(g)[1]}`}>{passLabel(g)[0]}</span></td>
-                  <td data-l="Checked in">{g.checked_in_at ? <span className="ev-in"><Check size={16} /> {timeOf(g.checked_in_at)}</span> : g.removed_at ? "" : <button className="btn btn-plain btn-xs" onClick={() => checkIn(g)}>Check in</button>}</td>
+                  <td data-l="Pass"><PassState g={g} /></td>
+                  <td data-l="Checked in">{g.checked_in_at ? <span className="ev-tick is-on"><i><Check size={16} strokeWidth={3} /></i>{timeOf(g.checked_in_at)}</span> : g.removed_at ? "" : <button className="ev-tick" aria-label={`Check in ${g.name}`} onClick={() => checkIn(g)}><i><Check size={16} strokeWidth={3} /></i>Check in</button>}</td>
                 </tr>))}</tbody>
             </table></div>
           )}
@@ -283,12 +294,13 @@ function Panel({ g, ev, mail, onClose, onChange, reload, onCheckIn }: {
 
   return (
     <Modal side title={g.name} sub={`No. ${num(g.number)} · ${{ added: "Added", import: "Imported", walkin: "Walk in" }[g.source]} ${dayOf(g.created_at)}`} onClose={onClose}>
-      <p className={g.checked_in_at ? "ev-in" : "muted"}>{g.checked_in_at ? <><Check size={17} /> Checked in {dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}</> : g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>
-      {!off && (g.checked_in_at
-        ? <button className="linklike small" onClick={() => run("undo", async () => { await api("POST", `/guests/${g.id}/undo-checkin`, {}); reload(); }, "Check in undone")}>Undo check in</button>
-        : <button className="btn btn-accent btn-block" onClick={onCheckIn}>Check in now</button>)}
+      {g.checked_in_at ? (
+        <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}</small></span>
+          {!off && <button className="btn btn-plain btn-xs" disabled={busy === "undo"} onClick={() => run("undo", async () => { await api("POST", `/guests/${g.id}/undo-checkin`, {}); reload(); }, "Check in undone")}>Undo check in</button>}</div>
+      ) : <p className="muted">{g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>}
+      {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={onCheckIn}>Check in now</button>}
 
-      <section className="ev-box"><h3>Payment <span className={`badge ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
+      <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}
         {payments.map((p) => <div key={p.id} className="ev-line small"><span>{lkr(p.amount)}, {METHODS[p.method].toLowerCase()}<small>{dayOf(p.at)}, {timeOf(p.at)}{p.taken_by ? ` by ${p.taken_by}` : ""}</small></span>
           <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button></div>)}

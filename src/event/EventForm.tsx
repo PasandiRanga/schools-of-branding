@@ -156,7 +156,7 @@ function Form({ ev }: { ev: Ev | null }) {
           <div className="ev-new__box">
             <div className="ev-new__line"><MapPin size={19} /><b>Location</b>
               <label className="ev-switch">Online<input type="checkbox" checked={f.online} onChange={(e) => set("online", e.target.checked)} /><i /></label></div>
-            <input id="f-location" maxLength={300} aria-label="Location" placeholder={f.online ? "Meeting link (on the pass, not on the website)" : "Address where the event is happening"} value={f.location} onChange={(e) => set("location", e.target.value)} />
+            <input id="f-location" maxLength={300} aria-label="Location" placeholder={f.online ? "Meeting link (on the pass, not on the website)" : "Address of the event"} value={f.location} onChange={(e) => set("location", e.target.value)} />
             {!f.online && <>
               <input type="url" maxLength={1500} aria-label="Google Maps link" placeholder="Google Maps link (optional, for the exact pin)" value={f.map_url} onChange={(e) => set("map_url", e.target.value)} />
               <small className={badLink ? "ev-bad" : "muted"}>{badLink ? "That isn't a Google Maps link. In Google Maps, press Share, then Copy link." : "If the map below shows the wrong place, open the right one in Google Maps, press Share, copy the link and paste it here."}</small>

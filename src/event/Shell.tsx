@@ -77,7 +77,7 @@ export function Shell() {
         <header className="ev-top">
           <button className="ev-icon ev-burger" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X /> : <Menu />}</button>
           <strong>{ev?.title ?? ""}</strong>
-          {admin && <Link to="/admin/new" className="btn btn-primary btn-sm"><Plus size={17} /> New event</Link>}
+          {admin && <Link to="/admin/new" className="btn btn-primary btn-sm" aria-label="New event"><Plus size={17} /> <span>New event</span></Link>}
           <Link to="/admin/profile" className="ev-me" title={me!.user!.name}>{me!.user!.name.slice(0, 1).toUpperCase()}</Link>
         </header>
         <main className="ev-page">
