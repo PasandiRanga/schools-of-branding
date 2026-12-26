@@ -8,7 +8,8 @@ import { mailReady, sendAnnouncement, sendContact, sendLink, sendPass } from "./
 
 type Ctx = { req: Request; user: User; body: Row; p: string[]; ip: string; origin: string };
 type Result = Response | Row | Row[] | void;
-type Guard = "open" | "user" | "admin";
+/** "user" is anyone with an account, "team" is everyone but door staff, "owner" is the one main admin. */
+type Guard = "open" | "user" | "team" | "admin" | "owner";
 
 const UUID = "([0-9a-f]{8}-[0-9a-f-]{27})";
 const routes: [string, RegExp, Guard, (c: Ctx) => Promise<Result>][] = [];
@@ -61,9 +62,10 @@ const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.n
 // Door staff see only what they need to let someone in.
 const DOOR = `g.id, g.number, g.code, g.name, g.price::float8 price, ${PAID} paid, g.checked_in_at, g.removed_at`;
 
+/** Team members work on every event except drafts. Door staff work only on the events they were added to. */
 async function eventFor(c: Ctx, id: string): Promise<Row> {
   const e = await one(
-    `select ${EVENT} from events e where e.id = $1 and ($2 = 'admin' or exists
+    `select ${EVENT} from events e where e.id = $1 and ($2 = 'admin' or ($2 = 'member' and e.status <> 'draft') or exists
        (select 1 from event_staff s where s.event_id = e.id and s.user_id = $3))`, [id, c.user.role, c.user.id]);
   if (!e) throw new HttpError(404, "Event not found.");
   return e;
@@ -76,9 +78,11 @@ async function guestFor(c: Ctx, id: string): Promise<Row> {
 }
 const link = (c: Ctx, path: string) => `${(process.env.SITE_URL || c.origin).replace(/\/+$/, "")}${path}`;
 
-async function invite(kind: "admin" | "staff" | "reset", to: string, eventId: string | null, hours: number) {
+async function invite(kind: "admin" | "member" | "staff" | "reset", to: string, hours: number, eventId: string | null = null) {
   const t = newToken();
-  await q(`delete from invites where kind = $1 and email = $2 and event_id is not distinct from $3::uuid`, [kind, to, eventId]);
+  // A new invite replaces the old one. Someone is invited either as an admin or as a team member, never both.
+  await q(`delete from invites where email = $2 and event_id is not distinct from $3::uuid
+             and (kind = $1 or (kind in ('admin', 'member') and $1 in ('admin', 'member')))`, [kind, to, eventId]);
   await q(`insert into invites (kind, email, event_id, token_hash, expires_at) values ($1, $2, $3, $4, now() + $5 * interval '1 hour')`,
     [kind, to, eventId, sha(t), hours]);
   return t;
@@ -103,7 +107,7 @@ on("POST", "/setup", "open", async (c) => {
   const name = str(c.body.name, 80, "Name");
   if (!name) throw bad("Enter your name.");
   const u = await one(
-    `insert into users (email, name, password_hash, role) select $1, $2, $3, 'admin'
+    `insert into users (email, name, password_hash, role, owner) select $1, $2, $3, 'admin', true
      where not exists (select 1 from users where role = 'admin') returning id`,
     [email(c.body.email, true), name, await hashPassword(c.body.password)]);
   if (!u) throw new HttpError(409, "An admin account already exists. Log in instead.");
@@ -124,7 +128,7 @@ on("POST", "/forgot", "open", async (c) => {
   if (!mailReady()) throw new HttpError(503, "Email isn't set up yet. Ask another admin for a reset link.");
   if (await one(`select 1 from users where email = $1`, [e]))
     await emailLink(e, "Your Schools of Branding password", ["Hello,", "You asked to change the password of your Schools of Branding account. You can choose a new one on this page:"],
-      link(c, `/join/${await invite("reset", e, null, 2)}`), ["The link works for 2 hours. If you didn't ask for this, you can ignore this email and your password stays the same."]);
+      link(c, `/join/${await invite("reset", e, 2)}`), ["The link works for 2 hours. If you didn't ask for this, you can ignore this email and your password stays the same."]);
   return { ok: true };
 });
 const findInvite = async (t: string) => {
@@ -148,7 +152,8 @@ on("POST", "/invite/:t", "open", async (c) => {
     await q(`delete from sessions where user_id = $1`, [u.id]);
   } else if (u) {
     if (!(await checkPassword(c.body.password, u.password_hash))) throw new HttpError(401, "That password isn't right for this account.");
-    if (i.kind === "admin") await q(`update users set role = 'admin' where id = $1`, [u.id]);
+    // Door staff can move up by invite. Any other change of role is up to the main admin.
+    if (i.kind !== "staff") await q(`update users set role = $2 where id = $1 and role = 'staff'`, [u.id, i.kind]);
   } else {
     const name = str(c.body.name, 80, "Name");
     if (!name) throw bad("Enter your name.");
@@ -178,28 +183,47 @@ on("POST", "/profile", "user", async (c) => {
 
 /* ---------- team ---------- */
 on("GET", "/team", "admin", async () => ({
-  admins: await q(`select id, name, email from users where role = 'admin' order by created_at`),
-  invites: await q(`select id, email, expires_at from invites where kind = 'admin' and expires_at > now() order by created_at`),
+  people: await q(`select u.id, u.name, u.email, u.role, u.owner, (select string_agg(e.title, ', ' order by e.starts_at)
+     from event_staff s join events e on e.id = s.event_id where s.user_id = u.id) events from users u order by u.owner desc, u.created_at`),
+  invites: await q(`select id, email, kind role from invites where kind in ('admin', 'member') and expires_at > now() order by created_at`),
 }));
 on("POST", "/team", "admin", async (c) => {
   const e = email(c.body.email, true)!;
-  if (await one(`select 1 from users where email = $1 and role = 'admin'`, [e])) throw new HttpError(409, "They're already an admin.");
-  const url = link(c, `/join/${await invite("admin", e, null, 72)}`);
+  const role = c.body.role === "admin" ? "admin" : "member";
+  const u = await one(`select role from users where email = $1`, [e]);
+  if (u?.role === "admin") throw new HttpError(409, "They're already an admin.");
+  if (u?.role === "member") throw new HttpError(409, role === "admin" ? "They're already a team member. The main admin can make them an admin." : "They're already a team member.");
+  const url = link(c, `/join/${await invite(role, e, 72)}`);
   const sent = await emailLink(e, `${c.user.name} added you to the Schools of Branding team`,
-    ["Hello,", `${c.user.name} would like you to help manage events and programmes for Schools of Branding. As an admin you can create events, add guests and check them in at the door.`,
+    ["Hello,", role === "admin"
+      ? `${c.user.name} would like you to help manage events and programmes for Schools of Branding. As an admin you can create events, add guests and check them in at the door.`
+      : `${c.user.name} would like you to help with the guests at Schools of Branding events. You can add guests, send their passes and check them in at the door with your own phone.`,
       "To set up your account, open this page and choose a password:"],
     url, [`The link works for 3 days and is only for ${e}. If you weren't expecting this, please check with ${c.user.name}, or ignore this email and nothing will happen.`]);
   return { sent, url };
 });
+/** Whoever holds a reset link can log in as that person, so admins may not make them for each other. */
 on("POST", "/team/:id/reset", "admin", async (c) => {
-  const u = await one(`select email from users where id = $1`, [c.p[0]]);
+  const u = await one(`select email, role from users where id = $1`, [c.p[0]]);
   if (!u) throw new HttpError(404, "Account not found.");
-  return { url: link(c, `/join/${await invite("reset", u.email, null, 2)}`) };
+  if (u.role === "admin" && !c.user.owner) throw new HttpError(403, "Only the main admin can reset another admin's password.");
+  return { url: link(c, `/join/${await invite("reset", u.email, 2)}`) };
 });
-on("DELETE", "/team/:id", "admin", async (c) => {
-  if (c.p[0] === c.user.id) throw bad("You can't remove yourself.");
-  await q(`delete from users where id = $1`, [c.p[0]]);
-  await q(`delete from invites where id = $1`, [c.p[0]]);
+on("POST", "/team/:id/role", "owner", async (c) => {
+  if (!["admin", "member"].includes(c.body.role)) throw bad("Choose a role.");
+  const u = await one(`update users set role = $2 where id = $1 and not owner returning email`, [c.p[0], c.body.role]);
+  if (!u) throw bad("That account can't be changed.");
+  await q(`delete from invites where email = $1 and kind <> 'staff'`, [u.email]); // an old invite must not undo this
+  return { ok: true };
+});
+on("DELETE", "/team/:id", "owner", async (c) => {
+  const u = await one(`delete from users where id = $1 and not owner returning email`, [c.p[0]]);
+  if (!u) throw bad("That account can't be removed.");
+  await q(`delete from invites where email = $1`, [u.email]);
+  return { ok: true };
+});
+on("DELETE", "/team/invites/:id", "admin", async (c) => {
+  await q(`delete from invites where id = $1 and kind in ('admin', 'member')`, [c.p[0]]);
   return { ok: true };
 });
 
@@ -220,7 +244,7 @@ on("GET", "/events", "user", async (c) =>
   q(`select ${EVENT}, coalesce(n.guests, 0)::int guests, coalesce(n.checked_in, 0)::int checked_in
      from events e left join lateral (select count(*) guests, count(checked_in_at) checked_in from guests
        where event_id = e.id and removed_at is null) n on true
-     where $1 = 'admin' or exists (select 1 from event_staff s where s.event_id = e.id and s.user_id = $2)
+     where $1 = 'admin' or ($1 = 'member' and e.status <> 'draft') or exists (select 1 from event_staff s where s.event_id = e.id and s.user_id = $2)
      order by e.starts_at desc nulls first`, [c.user.role, c.user.id]));
 on("GET", "/events/:id", "user", async (c) => eventFor(c, c.p[0]));
 
@@ -315,7 +339,7 @@ on("DELETE", "/programmes/:id", "admin", async (c) => {
 /* ---------- guests ---------- */
 on("GET", "/events/:id/guests", "user", async (c) => {
   await eventFor(c, c.p[0]);
-  return q(`select ${c.user.role === "admin" ? GUEST : DOOR} from guests g where g.event_id = $1 order by g.number desc`, [c.p[0]]);
+  return q(`select ${c.user.role === "staff" ? DOOR : GUEST} from guests g where g.event_id = $1 order by g.number desc`, [c.p[0]]);
 });
 
 /** Adds guests in one step: numbers follow on from the last one and are never reused, even with two people adding at once. */
@@ -326,6 +350,7 @@ async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "imp
       const name = str(g.name, 120, "Name");
       if (!name) throw bad("Enter the guest's name.");
       const price = g.price === undefined || g.price === "" ? event.price : money(g.price, "Price");
+      if (price !== event.price && c.user.role !== "admin") throw bad("Only admins can change a guest's price.");
       const paid = money(g.paid, "Amount paid");
       if (paid > price) throw bad(`The amount paid can't be more than the price (${price}).`);
       return { i, code: newCode(), name, email: email(g.email), phone: phone(g.phone), notes: str(g.notes, 1000, "Notes"),
@@ -355,7 +380,7 @@ async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "imp
   if (!added.length) throw new HttpError(409, `This event is full (${event.capacity} seats).`, { full: true });
   return added;
 }
-on("POST", "/events/:id/guests", "admin", async (c) => {
+on("POST", "/events/:id/guests", "team", async (c) => {
   const e = await eventFor(c, c.p[0]);
   const list = c.body.guests;
   if (!Array.isArray(list) || !list.length) throw bad("Add at least one guest.");
@@ -367,11 +392,11 @@ on("POST", "/events/:id/walkin", "user", async (c) => {
   const [g] = await addGuests(c, e, [c.body], "walkin", Boolean(c.body.force));
   return { verdict: "in", guest: await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]) };
 });
-on("PUT", "/guests/:id", "admin", async (c) => {
+on("PUT", "/guests/:id", "team", async (c) => {
   const g = await guestFor(c, c.p[0]);
   const name = str(c.body.name, 120, "Name");
   if (!name) throw bad("Enter the guest's name.");
-  const price = money(c.body.price, "Price");
+  const price = c.user.role === "admin" ? money(c.body.price, "Price") : g.price; // discounts are up to admins
   if (price < g.paid) throw bad("The price can't be less than what they've already paid. Remove a payment first.");
   const e = email(c.body.email);
   await q(`update guests set name = $2, email = $3, phone = $4, notes = $5, price = $6,
@@ -389,9 +414,11 @@ on("POST", "/guests/:id/restore", "admin", async (c) => {
   await q(`update guests set removed_at = null where id = $1`, [g.id]);
   return { ok: true };
 });
-on("GET", "/guests/:id/payments", "admin", async (c) =>
-  q(`select p.id, p.amount::float8 amount, p.method, p.at, u.name taken_by from payments p left join users u on u.id = p.taken_by
-     where p.guest_id = $1 order by p.at`, [c.p[0]]));
+on("GET", "/guests/:id/payments", "team", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  return q(`select p.id, p.amount::float8 amount, p.method, p.at, u.name taken_by from payments p left join users u on u.id = p.taken_by
+     where p.guest_id = $1 order by p.at`, [g.id]);
+});
 on("POST", "/guests/:id/payment", "user", async (c) => {
   const g = await guestFor(c, c.p[0]);
   const amount = money(c.body.amount, "Amount");
@@ -407,7 +434,7 @@ on("POST", "/guests/:id/payment", "user", async (c) => {
      insert into payments (guest_id, amount, method, taken_by) select g.id, $2::numeric, $3, $4::uuid from g returning id`,
     [g.id, amount, how, c.user.id, g.pay_rev]);
   if (!r) throw clash;
-  return (await one(`select ${c.user.role === "admin" ? GUEST : DOOR} from guests g where g.id = $1`, [g.id]))!;
+  return (await one(`select ${c.user.role === "staff" ? DOOR : GUEST} from guests g where g.id = $1`, [g.id]))!;
 });
 on("DELETE", "/payments/:id", "admin", async (c) => {
   await q(`with p as (delete from payments where id = $1 returning guest_id)
@@ -420,7 +447,7 @@ on("GET", "/events/:id/payments", "admin", async (c) =>
      where g.event_id = $1 order by p.at desc`, [c.p[0]]));
 
 /* ---------- emails to guests ---------- */
-on("POST", "/guests/:id/send-pass", "admin", async (c) => {
+on("POST", "/guests/:id/send-pass", "team", async (c) => {
   const g = await guestFor(c, c.p[0]);
   const e = await eventFor(c, g.event_id);
   if (!g.email) throw bad("This guest has no email address.");
@@ -476,8 +503,9 @@ on("POST", "/events/:id/checkin", "user", async (c) => {
   const now = await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]);
   return { verdict: done ? "in" : "already", guest: now };
 });
-on("POST", "/guests/:id/undo-checkin", "admin", async (c) => {
-  await q(`update guests set checked_in_at = null, checked_in_by = null where id = $1`, [c.p[0]]);
+on("POST", "/guests/:id/undo-checkin", "team", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  await q(`update guests set checked_in_at = null, checked_in_by = null where id = $1`, [g.id]);
   return { ok: true };
 });
 on("GET", "/events/:id/staff", "admin", async (c) => ({
@@ -487,7 +515,7 @@ on("GET", "/events/:id/staff", "admin", async (c) => ({
 on("POST", "/events/:id/staff", "admin", async (c) => {
   const e = await eventFor(c, c.p[0]);
   const to = email(c.body.email, true)!;
-  const url = link(c, `/join/${await invite("staff", to, e.id, 24 * 14)}`);
+  const url = link(c, `/join/${await invite("staff", to, 24 * 14, e.id)}`);
   const sent = await emailLink(to, `Helping at the door for ${e.title}`,
     ["Hello,", `${c.user.name} added you to the door team for ${e.title}. You can scan the guests' passes with your own phone.`, "To get started, open this page:"],
     url, [`The link works for 14 days and is only for ${to}. If you weren't expecting this, you can ignore this email.`]);
@@ -556,7 +584,9 @@ export async function handle(req: Request): Promise<Response> {
     if (req.method !== "GET" && req.headers.get("x-sob") !== "1") return json({ error: "Request refused." }, 403);
     const user = (await currentUser(req)) as User;
     if (hit[2] !== "open" && !user) return json({ error: "Please log in." }, 401);
+    if (hit[2] === "team" && user.role === "staff") return json({ error: "Door staff can't do that." }, 403);
     if (hit[2] === "admin" && user.role !== "admin") return json({ error: "Only admins can do that." }, 403);
+    if (hit[2] === "owner" && !user.owner) return json({ error: "Only the main admin can do that." }, 403);
     let body: Row = {};
     if (req.method !== "GET" && req.method !== "DELETE") {
       const parsed = await req.json().catch(() => ({}));

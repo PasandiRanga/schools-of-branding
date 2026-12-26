@@ -46,6 +46,7 @@ export default function Guests() {
 function List({ ev }: { ev: Ev }) {
   const { reload } = useEvents();
   const { me } = useSession();
+  const admin = me!.user!.role === "admin";
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [guests, setGuests] = useState<Guest[] | null>(null);
@@ -106,7 +107,7 @@ function List({ ev }: { ev: Ev }) {
       <div className="ev-head">
         <h1>Guests <em>{total}</em></h1>
         <div className="row">
-          <button className="btn btn-plain btn-sm" disabled={!total} onClick={exportCsv}><Download size={16} /> Export</button>
+          {admin && <button className="btn btn-plain btn-sm" disabled={!total} onClick={exportCsv}><Download size={16} /> Export</button>}
           <button className="btn btn-plain btn-sm" onClick={() => setImporting(true)}><Upload size={16} /> Import guests</button>
           <button className="btn btn-primary btn-sm" onClick={() => setParams({ add: "1" })}><UserPlus size={17} /> Add guest</button>
         </div>
@@ -117,7 +118,7 @@ function List({ ev }: { ev: Ev }) {
       ) : unsent.length > 0 && me!.mail && ev.status !== "cancelled" ? (
         <div className="alert alert-info ev-send"><span>{unsent.length} guest{unsent.length === 1 ? " hasn't" : "s haven't"} been emailed a pass yet.</span><button className="btn btn-primary btn-xs" onClick={sendAll}><Mail size={15} /> Email passes</button></div>
       ) : null}
-      {!me!.mail && <div className="alert alert-warn">Pass emails are off until you add your Gmail details. You can still download passes and send them on WhatsApp.</div>}
+      {!me!.mail && <div className="alert alert-warn">Pass emails are off until Gmail is connected. You can still download passes and send them on WhatsApp.</div>}
       {!guests ? !error && <p className="muted">Loading…</p> : (
         <>
           <div className="ev-tabs">
@@ -150,7 +151,7 @@ function List({ ev }: { ev: Ev }) {
       )}
       {params.get("add") && guests && <AddGuest ev={ev} guests={guests} onClose={() => show(null)} onAdded={(id) => { refresh(); show(id); }} />}
       {importing && <Import ev={ev} onClose={() => setImporting(false)} onDone={(n) => { setImporting(false); toast(`${n} guests imported`); refresh(); }} />}
-      {open && <Panel key={open.id} g={open} ev={ev} mail={me!.mail} onClose={() => show(null)} onChange={(g) => { put(g); reload(); }} reload={refresh} onCheckIn={() => checkIn(open)} />}
+      {open && <Panel key={open.id} g={open} ev={ev} mail={me!.mail} admin={admin} onClose={() => show(null)} onChange={(g) => { put(g); reload(); }} reload={refresh} onCheckIn={() => checkIn(open)} />}
     </>
   );
 }
@@ -200,7 +201,7 @@ function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; o
           <Field label="Email (optional)"><input type="email" maxLength={200} autoComplete="off" value={f.email} onChange={set("email")} /></Field>
         </div>
         {twin && <div className="alert alert-warn">{twin.name} (No. {num(twin.number)}) is already on the list with the same contact.</div>}
-        <Field label="Price (LKR)" hint="Change it to give a discount. 0 means free."><input type="number" min={0} step="0.01" inputMode="decimal" value={f.price} placeholder="0" onChange={set("price")} /></Field>
+        {me!.user!.role === "admin" && <Field label="Price (LKR)" hint="Change it to give a discount. 0 means free."><input type="number" min={0} step="0.01" inputMode="decimal" value={f.price} placeholder="0" onChange={set("price")} /></Field>}
         {price > 0 && (
           <fieldset className="ev-pay"><legend>Paid so far</legend>
             <div className="ev-seg">{PAY.map(([k, l]) => <label key={k}><input type="radio" name="pay" checked={pay === k} onChange={() => setPay(k)} /><span>{l}</span></label>)}</div>
@@ -264,8 +265,8 @@ function Import({ ev, onClose, onDone }: { ev: Ev; onClose: () => void; onDone: 
   );
 }
 
-function Panel({ g, ev, mail, onClose, onChange, reload, onCheckIn }: {
-  g: Guest; ev: Ev; mail: boolean; onClose: () => void; onChange: (g: Guest) => void; reload: () => void; onCheckIn: () => void;
+function Panel({ g, ev, mail, admin, onClose, onChange, reload, onCheckIn }: {
+  g: Guest; ev: Ev; mail: boolean; admin: boolean; onClose: () => void; onChange: (g: Guest) => void; reload: () => void; onCheckIn: () => void;
 }) {
   const toast = useToast();
   const [pic, setPic] = useState<{ url: string; file: File } | null>(null);
@@ -303,7 +304,7 @@ function Panel({ g, ev, mail, onClose, onChange, reload, onCheckIn }: {
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}
         {payments.map((p) => <div key={p.id} className="ev-line small"><span>{lkr(p.amount)}, {METHODS[p.method].toLowerCase()}<small>{dayOf(p.at)}, {timeOf(p.at)}{p.taken_by ? ` by ${p.taken_by}` : ""}</small></span>
-          <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button></div>)}
+          {admin && <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button>}</div>)}
         {owed > 0 && !g.removed_at && (
           <form className="ev-payform" onSubmit={(e) => { e.preventDefault(); run("pay", async () => { onChange(await api<Guest>("POST", `/guests/${g.id}/payment`, { amount: Number(amount || owed), method, paid: g.paid })); setAmount(""); }, "Payment recorded"); }}>
             <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
@@ -325,15 +326,15 @@ function Panel({ g, ev, mail, onClose, onChange, reload, onCheckIn }: {
       </section>
 
       <section className="ev-box"><h3>Contact {!edit && <button className="linklike small" onClick={() => setEdit(true)}><Pencil size={14} /> Edit</button>}</h3>
-        {edit ? <EditGuest g={g} onCancel={() => setEdit(false)} onSaved={(x) => { onChange(x); setEdit(false); toast("Guest updated"); }} /> : <dl className="ev-dl">
+        {edit ? <EditGuest g={g} admin={admin} onCancel={() => setEdit(false)} onSaved={(x) => { onChange(x); setEdit(false); toast("Guest updated"); }} /> : <dl className="ev-dl">
           <dt>Phone</dt><dd>{g.phone ? <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a> : "None"}</dd><dt>Email</dt><dd>{g.email ?? "None"}</dd>{g.notes && <><dt>Notes</dt><dd className="ev-pre">{g.notes}</dd></>}</dl>}
       </section>
-      {g.removed_at ? <button className="btn btn-plain btn-block btn-sm" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
-        : <button className="ev-remove" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>}
+      {admin && (g.removed_at ? <button className="btn btn-plain btn-block btn-sm" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
+        : <button className="ev-remove" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }
-function EditGuest({ g, onSaved, onCancel }: { g: Guest; onSaved: (g: Guest) => void; onCancel: () => void }) {
+function EditGuest({ g, admin, onSaved, onCancel }: { g: Guest; admin: boolean; onSaved: (g: Guest) => void; onCancel: () => void }) {
   const [error, setError] = useState<string | null>(null);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -344,7 +345,7 @@ function EditGuest({ g, onSaved, onCancel }: { g: Guest; onSaved: (g: Guest) => 
       <Field label="Name"><input name="name" required maxLength={120} defaultValue={g.name} /></Field>
       <Field label="Phone"><input name="phone" type="tel" maxLength={25} defaultValue={g.phone ?? ""} /></Field>
       <Field label="Email"><input name="email" type="email" maxLength={200} defaultValue={g.email ?? ""} /></Field>
-      <Field label="Price (LKR)"><input name="price" type="number" min={0} step="0.01" defaultValue={g.price} /></Field>
+      {admin && <Field label="Price (LKR)"><input name="price" type="number" min={0} step="0.01" defaultValue={g.price} /></Field>}
       <Field label="Notes"><textarea name="notes" rows={2} maxLength={1000} defaultValue={g.notes ?? ""} /></Field>
       <ErrorBox text={error} />
       <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm">Save</button></div>

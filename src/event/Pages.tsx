@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarDays, Copy, Download, MapPin, Pencil, ScanLine, UserPlus } from "lucide-react";
 import { mapEmbed, mapLink } from "../../server/maps";
 import { downloadCsv } from "../lib/csv";
-import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment } from "./api";
+import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment, type Role, type User } from "./api";
 import { Bar, ErrorBox, Field, Password, Stat, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
 
@@ -14,7 +14,8 @@ export const EventState = ({ e }: { e: Ev }) => {
 
 export function MyEvents() {
   const { events, error } = useEvents();
-  const admin = useSession().me!.user!.role === "admin";
+  const role = useSession().me!.user!.role;
+  const admin = role === "admin";
   const [tab, setTab] = useState<"next" | "past">("next");
   if (!events) return <p className="muted">{error ?? "Loading…"}</p>;
   const past = events.filter(isOver);
@@ -22,7 +23,7 @@ export function MyEvents() {
   const list = tab === "next" ? next : past;
   return (
     <>
-      <div className="ev-head"><div><h1>My events</h1><p>{admin ? "Pick an event to manage its guests and door." : "Pick an event to open its scanner."}</p></div></div>
+      <div className="ev-head"><div><h1>My events</h1><p>{admin ? "Pick an event to manage its guests and door." : role === "staff" ? "Pick an event to open its scanner." : "Pick an event to add guests or check them in."}</p></div></div>
       <div className="ev-tabs">
         <button className={tab === "next" ? "is-on" : ""} onClick={() => setTab("next")}>Upcoming <em>{next.length}</em></button>
         <button className={tab === "past" ? "is-on" : ""} onClick={() => setTab("past")}>Past <em>{past.length}</em></button>
@@ -34,7 +35,7 @@ export function MyEvents() {
       ) : (
         <div className="ev-cards">
           {list.map((e) => (
-            <Link key={e.id} to={admin ? `/admin/e/${e.id}` : `/admin/e/${e.id}/scan`} className="ev-card">
+            <Link key={e.id} to={`/admin/e/${e.id}${admin ? "" : role === "staff" ? "/scan" : "/guests"}`} className="ev-card">
               <div className="ev-card__img">{e.image_id && <img src={imageUrl(e.image_id)} alt="" loading="lazy" />}</div>
               <div><h2>{e.title}</h2><p><CalendarDays size={15} /> {whenOf(e)}</p>{placeOf(e) && <p><MapPin size={15} /> <span>{placeOf(e)}</span></p>}
                 <div className="ev-card__n"><span><b>{e.guests}{e.capacity ? ` / ${e.capacity}` : ""}</b> guests{e.checked_in ? <> · <b>{e.checked_in}</b> checked in</> : null}</span><EventState e={e} /></div></div>
@@ -141,40 +142,66 @@ export function LinkBox({ url, note }: { url: string; note: string }) {
   );
 }
 
+const ROLES: [Role, string, string][] = [
+  ["member", "Team member", "Adds guests, takes payments, sends passes and checks people in, for every event."],
+  ["admin", "Admin", "Also manages events, programmes, messages, prices and the team."],
+];
 export function Team() {
   const { me } = useSession();
+  const my = me!.user!;
   const toast = useToast();
-  const [d, setD] = useState<{ admins: { id: string; name: string; email: string }[]; invites: { id: string; email: string }[] } | null>(null);
+  const [d, setD] = useState<{ people: (User & { events: string | null })[]; invites: { id: string; email: string; role: Role }[] } | null>(null);
   const [link, setLink] = useState<{ url: string; note: string } | null>(null);
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("member");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = () => api<NonNullable<typeof d>>("GET", "/team").then(setD, (e) => setError(e.message));
   useEffect(() => { load(); }, []);
   async function add(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      const r = await api<{ sent: boolean; url: string }>("POST", "/team", { email });
+      const r = await api<{ sent: boolean; url: string }>("POST", "/team", { email, role });
       setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. If they can't see it, ask them to check their spam folder, or send them this link on WhatsApp:` : `Email didn't go out, so send this link to ${email} yourself:` });
       setEmail("");
       load();
     } catch (x) { setError((x as Error).message); }
+    setBusy(false);
   }
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast(done); load(); } catch (x) { toast((x as Error).message, true); } };
+  const reset = (p: User) => act(async () => { setLink({ url: (await api<{ url: string }>("POST", `/team/${p.id}/reset`, {})).url, note: `Send this password reset link to ${p.name}. It works for 2 hours:` }); window.scrollTo({ top: 0, behavior: "smooth" }); }, "Link ready");
+  const change = (p: User) => {
+    const to = p.role === "member" ? "admin" : "member";
+    if (confirm(to === "admin" ? `Make ${p.name} an admin? They will be able to manage events, prices and the team.` : `Make ${p.name} a team member? They will be able to add guests and check them in on every event, and nothing more.`))
+      act(() => api("POST", `/team/${p.id}/role`, { role: to }), to === "admin" ? `${p.name} is now an admin` : `${p.name} is now a team member`);
+  };
   return (
     <div className="ev-narrow">
-      <div className="ev-head"><div><h1>Admins</h1><p>Admins can do everything. For people who only scan passes, add door staff on the event's Check in page.</p></div></div>
-      <form className="ev-panel" onSubmit={add}><h2>Invite an admin</h2><ErrorBox text={error} />
-        <div className="row ev-inline"><input type="email" required placeholder="name@email.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-primary btn-sm">Invite</button></div>
+      <div className="ev-head"><div><h1>Team</h1><p>{my.owner ? "You are the main admin. Only you can remove accounts or change what someone can do." : "Only the main admin can remove accounts or change what someone can do."}</p></div></div>
+      <form className="ev-panel" onSubmit={add}><h2>Add someone</h2><ErrorBox text={error} />
+        <fieldset className="ev-roles"><legend>What can they do?</legend>
+          {ROLES.map(([k, title, about]) => <label key={k}><input type="radio" name="role" checked={role === k} onChange={() => setRole(k)} /><span><b>{title}</b><small>{about}</small></span></label>)}</fieldset>
+        <div className="row ev-inline"><input type="email" required placeholder="name@email.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Sending…" : "Send invite"}</button></div>
         {link && <LinkBox {...link} />}</form>
-      <div className="ev-panel">
-        {d?.admins.map((a) => <div key={a.id} className="ev-line"><span><b>{a.name}</b><small>{a.email}</small></span>
-          {a.id === me!.user!.id ? <span className="muted small">You</span> : <span className="row">
-            <button className="btn btn-plain btn-xs" onClick={() => act(async () => setLink({ url: (await api<{ url: string }>("POST", `/team/${a.id}/reset`, {})).url, note: `Send this password reset link to ${a.name}. It works for 2 hours:` }), "Link ready")}>Reset password</button>
-            <button className="btn btn-danger btn-xs" onClick={() => confirm(`Remove ${a.name}? They're logged out straight away.`) && act(() => api("DELETE", `/team/${a.id}`), "Admin removed")}>Remove</button></span>}</div>)}
-        {d?.invites.map((i) => <div key={i.id} className="ev-line"><span><b>{i.email}</b><small>Invited, not accepted yet</small></span>
-          <button className="btn btn-plain btn-xs" onClick={() => act(() => api("DELETE", `/team/${i.id}`), "Invite cancelled")}>Cancel invite</button></div>)}
-      </div>
+      {d && ([["admin", "Admins"], ["member", "Team members"], ["staff", "Door staff"]] as const).map(([k, title]) => {
+        const people = d.people.filter((p) => p.role === k);
+        const invites = d.invites.filter((i) => i.role === k);
+        return (
+          <section key={k} className="ev-panel"><h2>{title}</h2>
+            {k === "staff" && <p className="muted small">They only scan passes at their own events. Add them on the event's Check in page.</p>}
+            {k !== "staff" && !people.length && !invites.length && <p className="muted">Nobody yet. Send an invite above.</p>}
+            {people.map((p) => <div key={p.id} className="ev-line ev-person"><span><b>{p.name}{p.id === my.id ? " (you)" : ""}</b><small>{p.email}</small>{p.owner && <small>Main admin</small>}{k === "staff" && <small>{p.events ?? "Not on any event"}</small>}</span>
+              {p.id !== my.id && !p.owner && (my.owner || p.role !== "admin") && <span className="ev-person__do">
+                <button className="linklike" onClick={() => reset(p)}>Reset password</button>
+                {my.owner && <button className="linklike" onClick={() => change(p)}>{p.role === "member" ? "Make admin" : "Make team member"}</button>}
+                {my.owner && <button className="linklike is-bad" onClick={() => confirm(`Remove ${p.name}'s account? They're logged out straight away.`) && act(() => api("DELETE", `/team/${p.id}`), "Account removed")}>Remove</button>}</span>}</div>)}
+            {invites.map((i) => <div key={i.id} className="ev-line ev-person"><span><b>{i.email}</b><small>Invited, not accepted yet</small></span>
+              <span className="ev-person__do"><button className="linklike" onClick={() => act(() => api("DELETE", `/team/invites/${i.id}`), "Invite cancelled")}>Cancel invite</button></span></div>)}
+          </section>
+        );
+      })}
     </div>
   );
 }

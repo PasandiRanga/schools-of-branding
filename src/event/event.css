@@ -51,6 +51,17 @@
 .ev-panel > .ev-inline:last-child { margin-bottom: 0; }
 .ev-line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .ev-line small { display: block; color: var(--ink-soft); }
+.ev-person { flex-wrap: wrap; gap: .3rem 1.2rem; }
+.ev-person > span:first-child { flex: 1 1 12rem; }
+.ev-person__do { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+.ev-person__do .linklike { min-height: 40px; font-size: .92rem; }
+.ev-person__do .is-bad { color: #a32626; }
+.ev-roles { display: grid; gap: .8rem; margin: .4rem 0 1.1rem; padding: 0; border: 0; }
+.ev-roles legend { padding: 0; margin-bottom: .6rem; font-size: .92rem; font-weight: 600; }
+.ev-roles label { display: flex; align-items: flex-start; gap: .8rem; cursor: pointer; }
+.ev-roles input { width: 20px; height: 20px; margin: .2rem 0 0; flex: none; accent-color: var(--blue); }
+.ev-roles b, .ev-roles small { display: block; }
+.ev-roles small { color: var(--ink-soft); }
 .ev-inline { flex-wrap: nowrap; margin: .8rem 0; }
 .ev-inline input, .ev-link input { flex: 1; min-width: 0; min-height: 44px; padding: .5rem .8rem; font: inherit; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-sm); }
 .ev-link { margin: .8rem 0; }

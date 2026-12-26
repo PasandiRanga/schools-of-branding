@@ -37,7 +37,7 @@ export function Login() {
   if (me?.user) return <Navigate to={next} replace />;
   if (me?.needsSetup) return <Navigate to="/setup" replace />;
   return (
-    <Box title="Admin login" sub="For the Schools of Branding team.">
+    <Box title="Team login" sub="For the Schools of Branding team.">
       <form onSubmit={f.onSubmit}>
         <ErrorBox text={f.error ?? down} />
         <Email />
@@ -54,7 +54,7 @@ export function Setup() {
   if (me?.user) return <Navigate to="/admin" replace />;
   if (me && !me.needsSetup) return <Navigate to="/login" replace />;
   return (
-    <Box title="Create the first admin" sub="This works once. After that, admins invite each other.">
+    <Box title="Create the first admin" sub="This works once. You become the main admin, the only one who can remove accounts.">
       <form onSubmit={f.onSubmit}>
         <ErrorBox text={f.error} />
         <Field label="Setup code" hint={me?.localDb ? "Leave this empty while trying the site on your computer, unless you set one." : "The ADMIN_SETUP_CODE you saved in Vercel."}>
@@ -85,7 +85,7 @@ export function Join() {
   const { token = "" } = useParams();
   const navigate = useNavigate();
   const { reload } = useSession();
-  const [i, setI] = useState<{ kind: "admin" | "staff" | "reset"; email: string; event: string | null; known: boolean } | null>(null);
+  const [i, setI] = useState<{ kind: "admin" | "member" | "staff" | "reset"; email: string; event: string | null; known: boolean } | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   useEffect(() => { api<typeof i>("GET", `/invite/${token}`).then(setI, (e) => setBad(e.message)); }, [token]);
   const f = useSubmit(async (v) => { await api("POST", `/invite/${token}`, v); await reload(); navigate("/admin", { replace: true }); });
@@ -95,7 +95,7 @@ export function Join() {
   const signIn = i.known && !reset;
   return (
     <Box
-      title={reset ? "Choose a new password" : i.kind === "staff" ? "Join the door team" : "Join as an admin"}
+      title={reset ? "Choose a new password" : i.kind === "staff" ? "Join the door team" : i.kind === "member" ? "Join the team" : "Join as an admin"}
       sub={reset ? i.email : `${i.event ? `${i.event}. ` : ""}${signIn ? `Enter the password for ${i.email}.` : `Create your account for ${i.email}.`}`}
     >
       <form onSubmit={f.onSubmit}>

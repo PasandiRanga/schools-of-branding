@@ -31,7 +31,7 @@ Then redeploy.
 
 ## 4. Create your admin account
 
-Open `/setup` on the live site, enter the setup code, your name, email and a new password. The page closes itself after the first admin exists. Add other admins from **Admin area > Admins**.
+Open `/setup` on the live site, enter the setup code, your name, email and a new password. The page closes itself after the first admin exists. This first account is the **main admin**: the only one that can remove accounts or change roles. Add admins and team members from **Admin area > Team**.
 
 ## Day to day
 
@@ -39,7 +39,7 @@ Open `/setup` on the live site, enter the setup code, your name, email and a new
 2. **Guests > Add guest** when someone calls: name, phone, email and what they paid (half, full or another amount).
 3. Their pass is emailed. From their row you can also download it or open WhatsApp with their pass link.
 4. **Check in > Launch scanner** at the door. If the QR won't scan, type the register number, the door code or the name.
-5. **Check in > Door staff** lets helpers scan from their own phones.
+5. **Team > Add someone > Team member** lets helpers add guests and check them in, for every published event. **Check in > Door staff** lets people scan passes at that one event only.
 
 ## Good to know
 

@@ -37,6 +37,7 @@ export function Shell() {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   const admin = me!.user!.role === "admin";
+  const door = me!.user!.role === "staff";
   const ev = events?.find((e) => e.id === id);
   const page = pathname.split("/")[4];
   const logout = async () => { await api("POST", "/logout", {}).catch(() => {}); await reload(); navigate("/"); };
@@ -47,16 +48,16 @@ export function Shell() {
     <div className="ev">
       <aside className={`ev-side ${open ? "is-open" : ""}`}>
         <Link to="/admin" className="ev-side__logo"><img src="/brand/logo-white.png" alt="Schools of Branding" /><small>Event desk</small></Link>
-        {admin && ev && (
+        {!door && ev && (
           <nav aria-label="This event">
             <h2>This event</h2>
-            <select value={ev.id} aria-label="Switch event" onChange={(e) => navigate(`/admin/e/${e.target.value}${page && page !== "edit" ? `/${page}` : ""}`)}>
+            <select value={ev.id} aria-label="Switch event" onChange={(e) => navigate(`/admin/e/${e.target.value}${page && page !== "edit" ? `/${page}` : admin ? "" : "/guests"}`)}>
               {events!.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
-            {L(`/admin/e/${ev.id}`, LayoutGrid, "Command center", true)}
+            {admin && L(`/admin/e/${ev.id}`, LayoutGrid, "Command center", true)}
             {L(`/admin/e/${ev.id}/guests`, Users, "Guests", false, ev.guests)}
             {L(`/admin/e/${ev.id}/check-in`, ScanLine, "Check in")}
-            {L(`/admin/e/${ev.id}/payments`, Wallet, "Payments")}
+            {admin && L(`/admin/e/${ev.id}/payments`, Wallet, "Payments")}
           </nav>
         )}
         <nav aria-label="Manage">
@@ -64,7 +65,7 @@ export function Shell() {
           {L("/admin", CalendarDays, "My events", true, events?.length)}
           {admin && L("/admin/programmes", BookOpen, "Programmes")}
           {admin && L("/admin/messages", Inbox, "Messages")}
-          {admin && L("/admin/team", UsersRound, "Admins")}
+          {admin && L("/admin/team", UsersRound, "Team")}
           {L("/admin/profile", UserCog, "Profile")}
         </nav>
         <div className="ev-side__foot">
@@ -87,6 +88,10 @@ export function Shell() {
       </div>
     </div>
   );
+}
+/** Admins and team members, not door staff. */
+export function TeamOnly() {
+  return useSession().me!.user!.role === "staff" ? <Navigate to="/admin" replace /> : <Outlet />;
 }
 export function AdminOnly() {
   return useSession().me!.user!.role === "admin" ? <Outlet /> : <Navigate to="/admin" replace />;
