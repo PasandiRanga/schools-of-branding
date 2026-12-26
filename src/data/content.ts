@@ -103,7 +103,7 @@ export const FEATURES = [
 ];
 
 /* Without a photo, the card shows initials. To add one, put the picture in public/team and write img: "/team/name.jpg". */
-export const FOUNDERS: { name: string; role: string; bio: string; img: string; group?: boolean }[] = [
+export const FOUNDERS: { name: string; role: string; bio: string; img: string }[] = [
   {
     name: "Janidu Chandrasekara",
     role: "Co-founder",
@@ -115,20 +115,6 @@ export const FOUNDERS: { name: string; role: string; bio: string; img: string; g
     role: "Co-founder",
     bio: "Marketing and content specialist focused on practical growth for early-stage businesses.",
     img: "",
-  },
-  {
-    name: "Guest Mentors",
-    role: "Industry pros",
-    bio: "Working designers and marketers who join our workshops to share what's happening right now.",
-    img: "",
-    group: true,
-  },
-  {
-    name: "Our Community",
-    role: "Alumni network",
-    bio: "A growing circle of founders you keep learning with long after the workshop ends.",
-    img: "",
-    group: true,
   },
 ];
 

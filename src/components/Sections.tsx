@@ -154,7 +154,7 @@ export function Founders() {
             Meet your <span className="hl">mentors</span>
           </h2>
         </div>
-        <div className="people">
+        <div className="people people--few">
           {FOUNDERS.map((p, i) => (
             <article className="person reveal" key={p.name} data-delay={(i % 4) * 80}>
               <div className="person__photo">
@@ -162,7 +162,7 @@ export function Founders() {
                   <img src={p.img} alt={p.name} loading="lazy" />
                 ) : (
                   <span className="person__initials" aria-hidden="true">
-                    {p.group ? <Users size={64} strokeWidth={1.6} /> : p.name.split(" ").map((w) => w[0]).join("")}
+                    {p.name.split(" ").map((w) => w[0]).join("")}
                   </span>
                 )}
               </div>
