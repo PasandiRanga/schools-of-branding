@@ -934,6 +934,15 @@ button.prog-card__tag::after {
   gap: 1.2rem;
   margin-top: 2.6rem;
 }
+.people.people--few {
+  grid-template-columns: repeat(2, minmax(0, 340px));
+  justify-content: center;
+}
+@media (max-width: 480px) {
+  .people.people--few {
+    grid-template-columns: 1fr;
+  }
+}
 .person {
   border-radius: var(--r-lg);
   overflow: hidden;
