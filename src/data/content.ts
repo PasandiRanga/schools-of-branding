@@ -53,7 +53,7 @@ export const STEPS = [
   {
     num: "01",
     title: ONLINE_BOOKING ? "Create your account" : "Get in touch",
-    tag: ONLINE_BOOKING ? "free to join" : "070 732 3331",
+    tag: ONLINE_BOOKING ? "free to join" : "call or message",
     desc: ONLINE_BOOKING
       ? "Sign up to unlock enrolment, free first-come sessions, meeting links and event invites, all in one place."
       : "Call us and tell us which session you'd like to join. We'll register you and send you a QR pass to show at the entrance.",
@@ -96,18 +96,23 @@ export const FEATURES = [
 ];
 
 /* Without a photo, the card shows initials. To add one, put the picture in public/team and write img: "/team/name.jpg". */
-export const FOUNDERS: { name: string; role: string; bio: string; img: string }[] = [
-  {
-    name: "Janidu Chandrasekara",
-    role: "Co-founder",
-    bio: "Branding strategist helping founders turn raw ideas into brands with a clear voice and direction.",
-    img: "",
-  },
+/** Shown on the mentors page. `img` is a photo with the background removed, cropped to the person. */
+export const FOUNDERS: { name: string; role: string; facts: string[]; img: string; width: number; height: number }[] = [
   {
     name: "Hansana Janinda",
-    role: "Co-founder",
-    bio: "Marketing and content specialist focused on practical growth for early-stage businesses.",
-    img: "",
+    role: "Co-founder & Lead Business Strategist",
+    facts: ["B.Sc. (Hons) in Entrepreneurship, University of Sri Jayewardenepura", "Practicing entrepreneur and corporate lecturer", "Motivational speaker"],
+    img: "/images/founders/hansana-cutout.webp",
+    width: 1026,
+    height: 1000,
+  },
+  {
+    name: "Janidu Chandrasekara",
+    role: "Co-founder & Digital Growth Strategist",
+    facts: ["B.Sc. (Hons) in Entrepreneurship, University of Sri Jayewardenepura", "Practicing entrepreneur and corporate lecturer", "Motivational speaker"],
+    img: "/images/founders/janidu-cutout.webp",
+    width: 869,
+    height: 1200,
   },
 ];
 
@@ -380,7 +385,7 @@ export const FAQS = [
   {
     q: ONLINE_BOOKING ? "Do I need an account to join a programme?" : "How do I register for a programme?",
     a: !ONLINE_BOOKING
-      ? "Call us on 070 732 3331 and tell us the session you'd like to join. We'll register you, record your payment and send you a QR pass to show at the entrance. You don't need an account."
+      ? "Contact us and tell us the session you'd like to join. We'll register you, record your payment and send you a QR pass to show at the entrance. You don't need an account."
       : "You can browse the whole site as a guest. To enrol in programmes, grab free first-come sessions, receive meeting links or reserve a physical seat, you'll create a free account so we can keep everything in one place and send you event updates.",
   },
   {

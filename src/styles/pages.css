@@ -16,8 +16,8 @@
 /* ---- Page header ---- */
 .pagehead {
   text-align: center;
-  padding-top: clamp(2.5rem, 5vw, 4.5rem);
-  padding-bottom: clamp(2rem, 4vw, 3.2rem);
+  padding-top: clamp(1.75rem, 3.5vw, 3rem);
+  padding-bottom: clamp(1rem, 2vw, 1.75rem);
   background: radial-gradient(
     120% 90% at 50% -10%,
     var(--blue-100) 0%,

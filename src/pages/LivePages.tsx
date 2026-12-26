@@ -5,7 +5,7 @@ import FAQ from "../components/FAQ";
 import MessageForm from "../components/MessageForm";
 import PageHeader from "../components/PageHeader";
 import ProgrammeCards from "../components/ProgrammeCards";
-import { Founders } from "../components/Sections";
+import Mentors from "../components/Mentors";
 import UpcomingEvents from "../components/UpcomingEvents";
 import { BUSINESS } from "../data/content";
 import { useHomeData } from "../hooks/useHomeData";
@@ -35,7 +35,7 @@ export function MentorsPage() {
   return (
     <>
       <PageHeader title="Meet your" highlight="mentors" sub="The people who teach at Schools of Branding." />
-      <Founders page />
+      <Mentors />
       <ContactCTA />
     </>
   );
@@ -47,7 +47,7 @@ export function ContactPage() {
       <section className="section">
         <div className="container contact-grid">
           <div className="contact-ways">
-            <div><Phone size={24} /><span><b>Register by phone</b><CallText /></span></div>
+            <div><Phone size={24} /><span><b>Register by phone</b><CallText label={BUSINESS.phone} /></span></div>
             <div><Mail size={24} /><span><b>Email us</b><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></span></div>
           </div>
           <MessageForm />

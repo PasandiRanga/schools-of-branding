@@ -34,7 +34,7 @@ export default function Nav() {
     );
   });
   const button = (cls: string) =>
-    <CallButton className={cls} onClick={() => setOpen(false)} label={<span className="nav__call">Contact to register:</span>} />;
+    <CallButton className={cls} />;
 
   return (
     <header className={`nav ${scrolled ? "scrolled" : ""}`}>

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
-import { Founders, Testimonials } from "../components/Sections";
+import Mentors from "../components/Mentors";
+import { Testimonials } from "../components/Sections";
 import { ValuesGrid } from "../components/PageSections";
 import ContactCTA from "../components/ContactCTA";
 
@@ -20,7 +21,7 @@ export default function About() {
         </Link>
       </PageHeader>
       <ValuesGrid />
-      <Founders />
+      <Mentors />
       <Testimonials />
       <ContactCTA />
     </>
