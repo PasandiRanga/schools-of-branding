@@ -124,4 +124,16 @@ export const MIGRATIONS: string[][] = [
       on conflict (id) do nothing`,
     `alter table events add column if not exists programme_id uuid references programmes (id) on delete set null`,
   ],
+  [
+    // One main admin, the only person who can remove accounts: the first admin made on /setup.
+    `alter table users add column if not exists owner boolean not null default false`,
+    `create unique index if not exists users_one_owner on users (owner) where owner`,
+    `update users set owner = true where not exists (select 1 from users where owner)
+       and id = (select id from users where role = 'admin' order by created_at, id limit 1)`,
+  ],
+  [
+    // A 'member' looks after the guests of every event. 'staff' stays door staff: only the events in event_staff.
+    `alter table users drop constraint if exists users_role_check, add constraint users_role_check check (role in ('admin', 'member', 'staff'))`,
+    `alter table invites drop constraint if exists invites_kind_check, add constraint invites_kind_check check (kind in ('admin', 'member', 'staff', 'reset'))`,
+  ],
 ];

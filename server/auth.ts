@@ -6,7 +6,7 @@ export class HttpError extends Error {
     super(message);
   }
 }
-export type User = { id: string; email: string; name: string; role: "admin" | "staff" };
+export type User = { id: string; email: string; name: string; role: "admin" | "member" | "staff"; owner: boolean };
 
 const COOKIE = "sob_session";
 const DAYS = 30;
@@ -59,6 +59,6 @@ export async function currentUser(req: Request): Promise<User | null> {
   const t = tokenOf(req);
   if (!t) return null;
   return ((await one(
-    `select u.id, u.email, u.name, u.role from sessions s join users u on u.id = s.user_id
+    `select u.id, u.email, u.name, u.role, u.owner from sessions s join users u on u.id = s.user_id
      where s.token_hash = $1 and s.expires_at > now()`, [sha(t)])) as User) ?? null;
 }

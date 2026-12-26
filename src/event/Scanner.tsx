@@ -29,7 +29,7 @@ export default function ScannerPage() {
 function Scanner({ ev }: { ev: Ev }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const admin = useSession().me!.user!.role === "admin";
+  const door = useSession().me!.user!.role === "staff";
   const KEY = `sob_wait_${ev.id}`;
   const [list, setList] = useState<DoorGuest[]>([]);
   const [waiting, setWaiting] = useState<Waiting[]>(() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; } });
@@ -110,7 +110,7 @@ function Scanner({ ev }: { ev: Ev }) {
     <div className="ev-scan">
       <header><div><b>{ev.title}</b><span>{live.filter((g) => g.checked_in_at).length} of {live.length} checked in</span></div>
         {offline && <em><WifiOff size={15} /> Offline{waiting.length ? `, ${waiting.length} to sync` : ""}</em>}
-        <button className="ev-icon" aria-label="Close scanner" onClick={() => navigate(admin ? `/admin/e/${ev.id}/check-in` : "/admin")}><X size={24} /></button></header>
+        <button className="ev-icon" aria-label="Close scanner" onClick={() => navigate(door ? "/admin" : `/admin/e/${ev.id}/check-in`)}><X size={24} /></button></header>
       <CameraView paused={busy || Boolean(result) || walkin} onCode={onScan} />
       <div className="ev-scan__foot">
         {found.length > 0 && <div className="ev-found">{found.map((g) => (

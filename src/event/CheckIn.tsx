@@ -22,11 +22,11 @@ function Page({ ev }: { ev: Ev }) {
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
   const inside = guests.filter((g) => g.checked_in_at).sort((a, b) => b.checked_in_at!.localeCompare(a.checked_in_at!));
   const pct = guests.length ? Math.round((inside.length / guests.length) * 100) : 0;
-  const kinds = [["added", "Added by you"], ["import", "Imported"], ["walkin", "Walk ins"]] as const;
+  const kinds = [["added", "Added by the team"], ["import", "Imported"], ["walkin", "Walk ins"]] as const;
   return (
     <>
       <div className="ev-head"><div><h1>Check in</h1><p>{ev.title}</p></div>
-        <div className="row"><button className="btn btn-plain btn-sm" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>
+        <div className="row">{me!.user!.role === "admin" && <button className="btn btn-plain btn-sm" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>}
           <Link className="btn btn-accent btn-sm" to={`/admin/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link></div></div>
       <ErrorBox text={error} />
       <div className="ev-door">
@@ -39,7 +39,7 @@ function Page({ ev }: { ev: Ev }) {
           {!inside.length ? <p className="muted">Nobody has arrived yet.</p> : inside.slice(0, 50).map((g) => <div key={g.id} className="ev-line"><span><b>{g.name}</b><small>No. {num(g.number)}{due(g) > 0 ? ` · ${lkr(due(g))} due` : ""}</small></span><span className="small">{dayOf(g.checked_in_at!) === dayOf(new Date().toISOString()) ? "" : `${dayOf(g.checked_in_at!)}, `}{timeOf(g.checked_in_at!)}</span></div>)}</div>
         <div className="ev-panel"><h2>Door breakdown</h2>
           {kinds.map(([k, l]) => { const a = guests.filter((g) => g.source === k); return <div key={k} className="ev-kind"><span>{l}</span><b>{a.filter((g) => g.checked_in_at).length} / {a.length}</b><Bar value={a.filter((g) => g.checked_in_at).length} max={a.length} /></div>; })}</div>
-        <Staff ev={ev} />
+        {me!.user!.role === "admin" && <Staff ev={ev} />}
       </div>
       {say && <Announce ev={ev} guests={guests.filter((g) => g.email)} onClose={() => setSay(false)} />}
     </>
