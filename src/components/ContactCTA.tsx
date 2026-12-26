@@ -24,7 +24,7 @@ export default function ContactCTA({ host = false }: { host?: boolean }) {
             ) : (
               <>
                 {!ONLINE_BOOKING ? (
-                  <CallButton className="btn-accent" label="Contact to register:" />
+                  <CallButton className="btn-accent" />
                 ) : (
                   <Link to="/signup" className="btn btn-accent">
                     Create your account

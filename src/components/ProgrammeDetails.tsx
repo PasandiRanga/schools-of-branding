@@ -21,7 +21,7 @@ export default function ProgrammeDetails({ p, events, onClose }: { p: Programme;
         {dates.length ? dates.map((e) => (
           <p key={e.id} className="course__date"><b>{whenOf(e)}</b><span>{placeOf(e)} · {e.full ? "Fully booked" : e.price ? lkr(e.price) : "Free"}</span></p>
         )) : <p className="course__text">No dates right now. Call us and we'll tell you when the next one is planned.</p>}
-        <CallButton className="btn-primary btn-block" label="Contact to register:" />
+        <CallButton className="btn-primary btn-block" />
         <Link className="btn btn-plain btn-block" to="/contact" state={{ topic: p.title }} onClick={onClose}>Ask a question</Link>
       </div>
     </Modal>

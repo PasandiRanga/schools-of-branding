@@ -33,7 +33,7 @@ export default function Hero() {
         <Link to={pageLink("/events")} className="btn btn-primary">
           Join a session
         </Link>
-        <CallButton className="btn-ghost" label="Contact" />
+        <CallButton className="btn-ghost" />
       </div>
 
       <div className="hero__gallery reveal" data-delay="240">

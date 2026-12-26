@@ -22,7 +22,6 @@ import {
 import {
   STEPS,
   FEATURES,
-  FOUNDERS,
   TESTIMONIALS,
   PLANS,
 } from "../data/content";
@@ -96,43 +95,6 @@ export function WhyUs() {
               <h3>{f.title}</h3>
               <p>{f.desc}</p>
             </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------- Founders / mentors ---------------- */
-export function Founders({ page = false }: { page?: boolean }) {
-  return (
-    <section className="section" id="mentors">
-      <div className="container">
-        {!page && (
-          <div className="section-head center">
-            <h2 className="reveal" data-delay="60">
-              Meet your <span className="hl">mentors</span>
-            </h2>
-          </div>
-        )}
-        <div className="people people--few">
-          {FOUNDERS.map((p, i) => (
-            <article className="person reveal" key={p.name} data-delay={(i % 4) * 80}>
-              <div className="person__photo">
-                {p.img ? (
-                  <img src={p.img} alt={p.name} loading="lazy" />
-                ) : (
-                  <span className="person__initials" aria-hidden="true">
-                    {p.name.split(" ").map((w) => w[0]).join("")}
-                  </span>
-                )}
-              </div>
-              <div className="person__body">
-                <span className="person__role">{p.role}</span>
-                <h3>{p.name}</h3>
-                <p>{p.bio}</p>
-              </div>
-            </article>
           ))}
         </div>
       </div>
