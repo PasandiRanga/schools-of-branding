@@ -161,6 +161,9 @@ h2 {
 }
 
 /* the phone number has to fit on the narrowest phones */
+.btn-block {
+  width: 100%;
+}
 .btn-call svg {
   flex: none;
 }

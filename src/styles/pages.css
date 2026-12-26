@@ -211,6 +211,7 @@
   margin-bottom: 1.3rem;
 }
 .field {
+  display: block;
   margin-bottom: 1.1rem;
 }
 .field label {

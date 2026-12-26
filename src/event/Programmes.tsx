@@ -133,8 +133,10 @@ function Form({ p }: { p: Programme | null }) {
           </fieldset>
           <label className="ev-switch ev-prog__live"><input type="checkbox" name="live" defaultChecked={p?.live ?? true} /><i />Show on the website</label>
           <ErrorBox text={error} />
-          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Saving…" : "Save programme"}</button>
-          {p && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={remove}>Delete programme</button>}
+          <div className="ev-prog__actions">
+            <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save programme"}</button>
+            {p && <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>Delete programme</button>}
+          </div>
         </div>
       </form>
     </div>

@@ -63,12 +63,6 @@ function Scanner({ ev }: { ev: Ev }) {
     window.addEventListener("online", sync);
     return () => { clearInterval(t); window.removeEventListener("online", sync); };
   }, [sync]);
-  // A clean, fully paid check-in clears itself for the next guest. Anything else waits for a tap.
-  useEffect(() => {
-    if (result?.verdict !== "in" || (result.guest && due(result.guest) > 0)) return;
-    const t = setTimeout(() => setResult(null), 4000);
-    return () => clearTimeout(t);
-  }, [result]);
 
   const check = useCallback(async (by: { code?: string; guestId?: string }) => {
     setBusy(true);
@@ -157,7 +151,7 @@ function Result({ r, onNext, onPaid }: { r: Verdict; onNext: () => void; onPaid:
         {g && <><strong>{g.name}</strong><p>Register number {num(g.number)}</p></>}
         {g && valid && (
           <div className="ev-verdict__pay">
-            <span className={`badge ${payState(g)[1]}`}>{payState(g)[0]}</span>
+            <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span>
             {g.price > 0 && <p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p>}
             {owed > 0 && r.verdict !== "pending" && <form className="ev-payform" onSubmit={pay}><ErrorBox text={error} />
               <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>

@@ -7,9 +7,9 @@ import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, 
 import { Bar, ErrorBox, Field, Password, Stat, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
 
-export const Badge = ({ e }: { e: Ev }) => {
-  const [t, c] = e.status === "cancelled" ? ["Cancelled", "badge-red"] : e.status === "draft" ? ["Draft", "badge-grey"] : isOver(e) ? ["Ended", "badge-grey"] : ["Live", "badge-green"];
-  return <span className={`badge ${c}`}>{t}</span>;
+export const EventState = ({ e }: { e: Ev }) => {
+  const [t, c] = e.status === "cancelled" ? ["Cancelled", "is-bad"] : e.status === "draft" ? ["Draft", ""] : isOver(e) ? ["Ended", ""] : ["Live", "is-good"];
+  return <span className={`ev-state ${c}`}>{t}</span>;
 };
 
 export function MyEvents() {
@@ -35,9 +35,9 @@ export function MyEvents() {
         <div className="ev-cards">
           {list.map((e) => (
             <Link key={e.id} to={admin ? `/admin/e/${e.id}` : `/admin/e/${e.id}/scan`} className="ev-card">
-              <div className="ev-card__img">{e.image_id && <img src={imageUrl(e.image_id)} alt="" loading="lazy" />}<Badge e={e} /></div>
+              <div className="ev-card__img">{e.image_id && <img src={imageUrl(e.image_id)} alt="" loading="lazy" />}</div>
               <div><h2>{e.title}</h2><p><CalendarDays size={15} /> {whenOf(e)}</p>{placeOf(e) && <p><MapPin size={15} /> <span>{placeOf(e)}</span></p>}
-                <p className="ev-card__n"><b>{e.guests}{e.capacity ? ` / ${e.capacity}` : ""}</b> guests{e.checked_in ? <> · <b>{e.checked_in}</b> checked in</> : null}</p></div>
+                <div className="ev-card__n"><span><b>{e.guests}{e.capacity ? ` / ${e.capacity}` : ""}</b> guests{e.checked_in ? <> · <b>{e.checked_in}</b> checked in</> : null}</span><EventState e={e} /></div></div>
             </Link>
           ))}
         </div>
@@ -64,7 +64,7 @@ export function CommandCenter() {
       <div className="ev-hero">
         {ev.image_id && <img src={imageUrl(ev.image_id)} alt="" />}
         <div>
-          <div className="row"><Badge e={ev} />{ev.status === "live" && days !== null && days > 0 && <span className="badge badge-yellow">{days === 1 ? "Within a day" : `${days} days to go`}</span>}</div>
+          <div className="ev-hero__state"><EventState e={ev} />{ev.status === "live" && days !== null && days > 0 && <span>{days === 1 ? "Starts within a day" : `Starts in ${days} days`}</span>}</div>
           <h1>{ev.title}</h1>
           <p><CalendarDays size={17} /> {whenOf(ev)}</p>
           {placeOf(ev) && <p><MapPin size={17} /> <span>{placeOf(ev)}{mapLink(ev) && <> <a href={mapLink(ev)!} target="_blank" rel="noreferrer">Open in Google Maps</a></>}</span></p>}
@@ -122,7 +122,7 @@ export function Payments() {
       </div>
       {!list.length ? <div className="ev-empty"><b>No payments yet</b><p>Payments you record on a guest show here.</p></div> : (
         <div className="ev-table"><table><thead><tr><th>Guest</th><th>Amount</th><th>Paid by</th><th>When</th><th>Taken by</th></tr></thead>
-          <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><b>{p.guest}</b> <span className="muted">{num(p.number!)}</span></td><td data-l="Amount">{lkr(p.amount)}</td>
+          <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><span><b>{p.guest}</b> <span className="muted">{num(p.number!)}</span></span></td><td data-l="Amount">{lkr(p.amount)}</td>
             <td data-l="Paid by">{METHODS[p.method]}</td><td data-l="When">{dayOf(p.at)}, {timeOf(p.at)}</td><td data-l="Taken by">{p.taken_by ?? "Removed account"}</td></tr>)}</tbody></table></div>
       )}
       {owe.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>Still to pay</h2>
@@ -155,7 +155,7 @@ export function Team() {
     setError(null);
     try {
       const r = await api<{ sent: boolean; url: string }>("POST", "/team", { email });
-      setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. You can also send them this link:` : `Email didn't go out, so send this link to ${email} yourself:` });
+      setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. If they can't see it, ask them to check their spam folder, or send them this link on WhatsApp:` : `Email didn't go out, so send this link to ${email} yourself:` });
       setEmail("");
       load();
     } catch (x) { setError((x as Error).message); }

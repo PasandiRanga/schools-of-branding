@@ -79,7 +79,19 @@ export const sendContact = (m: { name: string; email: string; phone: string | nu
 <p style="font-size:14px;color:#46515d;margin:18px 0 0">Reply to this email to answer ${esc(m.name)}.</p>`),
     `${m.name}\n${m.email}${m.phone ? `\n${m.phone}` : ""}\n\n${m.message}`, [], { name: m.name, address: m.email });
 
-export const sendLink = (to: string, subject: string, body: string, button: string, url: string) =>
-  send(to, subject, page(`<p style="font-size:17px;line-height:1.6">${esc(body)}</p>
-<p style="margin:26px 0"><a href="${esc(url)}" style="background:#1b75bc;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:999px">${esc(button)}</a></p>
-<p style="font-size:13px;color:#46515d;word-break:break-all">${esc(url)}</p>`), `${body}\n\n${url}`);
+/**
+ * Invites and password resets. Written like a normal letter with one visible link, and the same words
+ * in both versions: a short note with a big button looks like phishing and lands in spam.
+ */
+export function sendLink(to: string, subject: string, before: string[], url: string, after: string[]) {
+  const sign = ["Schools of Branding", "Phone: 070 732 3331"];
+  const p = (inner: string) => `<p style="margin:0 0 16px">${inner}</p>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:20px;color:#141b24;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6"><div style="max-width:560px">
+${before.map((x) => p(esc(x))).join("\n")}
+${p(`<a href="${esc(url)}" style="color:#1b75bc;word-break:break-all">${esc(url)}</a>`)}
+${after.map((x) => p(esc(x))).join("\n")}
+${p(sign.map(esc).join("<br>"))}
+</div></body></html>`;
+  return send(to, subject, html, [...before, url, ...after, sign.join("\n")].join("\n\n"));
+}

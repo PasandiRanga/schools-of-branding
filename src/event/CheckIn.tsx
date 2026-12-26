@@ -58,7 +58,7 @@ function Staff({ ev }: { ev: Ev }) {
     setError(null);
     try {
       const r = await api<{ sent: boolean; url: string }>("POST", `/events/${ev.id}/staff`, { email });
-      setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. You can also send them this link:` : `Email didn't go out, so send this link to ${email} yourself:` });
+      setLink({ url: r.url, note: r.sent ? `Invite emailed to ${email}. If they can't see it, ask them to check their spam folder, or send them this link on WhatsApp:` : `Email didn't go out, so send this link to ${email} yourself:` });
       setEmail("");
       load();
     } catch (x) { setError((x as Error).message); }
