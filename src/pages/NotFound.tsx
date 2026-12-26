@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { pageLink } from "../config";
 
 export default function NotFound() {
   return (
@@ -16,7 +17,7 @@ export default function NotFound() {
           <Link to="/" className="btn btn-primary">
             Back to home
           </Link>
-          <Link to="/programmes" className="btn btn-ghost">
+          <Link to={pageLink("/programmes")} className="btn btn-ghost">
             Browse programmes
           </Link>
         </div>

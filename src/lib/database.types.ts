@@ -41,6 +41,25 @@ type ContactMessageRow = {
   user_id: string | null
 }
 
+type RegistrationRow = {
+  checked_in_at: string | null
+  created_at: string
+  created_by: string | null
+  email: string | null
+  full_name: string
+  id: string
+  notes: string | null
+  paid_lkr: number
+  pass_code: string
+  payment_method: "cash" | "bank_transfer" | "card" | "other" | null
+  payment_status: "free" | "paid" | "partial" | "unpaid"
+  phone: string
+  price_lkr: number
+  programme_id: string
+  status: "active" | "cancelled"
+  updated_at: string
+}
+
 type BookingFn = {
   Returns: BookingRow
   SetofOptions: { from: "*"; to: "bookings"; isOneToOne: true; isSetofReturn: false }
@@ -52,6 +71,21 @@ export type Database = {
   }
   public: {
     Tables: {
+      registrations: {
+        Row: RegistrationRow
+        Insert: Partial<Omit<RegistrationRow, "payment_status">> &
+          Pick<RegistrationRow, "full_name" | "phone" | "price_lkr" | "programme_id">
+        Update: Partial<Omit<RegistrationRow, "payment_status">>
+        Relationships: [
+          {
+            foreignKeyName: "registrations_programme_id_fkey"
+            columns: ["programme_id"]
+            isOneToOne: false
+            referencedRelation: "programmes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: BookingRow
         Insert: {

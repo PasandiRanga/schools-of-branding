@@ -1,0 +1,571 @@
+import { randomInt } from "node:crypto";
+import { isLocalDb, one, q, type Row } from "./db.js";
+import {
+  checkPassword, currentUser, endSession, hashPassword, HttpError, limit, newToken, sameSecret, sha, startSession, type User,
+} from "./auth.js";
+import { isMapUrl } from "./maps.js";
+import { mailReady, sendAnnouncement, sendLink, sendPass } from "./mail.js";
+
+type Ctx = { req: Request; user: User; body: Row; p: string[]; ip: string; origin: string };
+type Result = Response | Row | Row[] | void;
+type Guard = "open" | "user" | "admin";
+
+const UUID = "([0-9a-f]{8}-[0-9a-f-]{27})";
+const routes: [string, RegExp, Guard, (c: Ctx) => Promise<Result>][] = [];
+const on = (method: string, path: string, guard: Guard, fn: (c: Ctx) => Promise<Result>) =>
+  routes.push([method, new RegExp(`^${path.replace(/:id/g, UUID).replace(/:t/g, "([\\w-]+)")}$`), guard, fn]);
+
+/* ---------- reading input ---------- */
+const bad = (m: string) => new HttpError(400, m);
+const str = (v: unknown, max: number, label = "Text") => {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (s.length > max) throw bad(`${label} is too long (${max} characters at most).`);
+  return s || null;
+};
+const email = (v: unknown, needed = false) => {
+  const s = str(v, 200, "Email")?.toLowerCase() ?? null;
+  if (s ? !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s) : needed) throw bad(s ? `"${s}" isn't a valid email address.` : "Enter an email address.");
+  return s;
+};
+const phone = (v: unknown) => {
+  const s = str(v, 25, "Phone number");
+  if (s && (!/^[+0-9 ()./-]+$/.test(s) || s.replace(/\D/g, "").length < 9)) throw bad(`"${s}" isn't a valid phone number.`);
+  return s;
+};
+const money = (v: unknown, label: string) => {
+  const n = v === "" || v == null ? 0 : Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 9_999_999) throw bad(`${label} must be 0 or more.`);
+  return Math.round(n * 100) / 100;
+};
+const date = (v: unknown) => {
+  if (!v) return null;
+  const d = new Date(String(v));
+  if (Number.isNaN(d.getTime())) throw bad("Check the date and time.");
+  return d.toISOString();
+};
+const METHODS = ["cash", "bank_transfer", "card", "other"];
+const method = (v: unknown) => {
+  if (!METHODS.includes(String(v))) throw bad("Choose how they paid.");
+  return String(v);
+};
+// No 0, 1, I or O, so a code read out loud can't be mistaken.
+const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const newCode = () => `SOB-${Array.from({ length: 8 }, () => ALPHABET[randomInt(32)]).join("")}`;
+
+/* ---------- shared queries ---------- */
+const EVENT = `e.id, e.title, e.status, e.starts_at, e.ends_at, e.programme_id, e.online, e.location, e.description, e.agenda,
+  e.pass_note, e.age_limit, e.price::float8 price, e.capacity, e.image_id, e.map_url`;
+const PAID = `coalesce((select sum(amount) from payments where guest_id = g.id), 0)::float8`;
+const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.notes, g.price::float8 price, ${PAID} paid,
+  g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at`;
+// Door staff see only what they need to let someone in.
+const DOOR = `g.id, g.number, g.code, g.name, g.price::float8 price, ${PAID} paid, g.checked_in_at, g.removed_at`;
+
+async function eventFor(c: Ctx, id: string): Promise<Row> {
+  const e = await one(
+    `select ${EVENT} from events e where e.id = $1 and ($2 = 'admin' or exists
+       (select 1 from event_staff s where s.event_id = e.id and s.user_id = $3))`, [id, c.user.role, c.user.id]);
+  if (!e) throw new HttpError(404, "Event not found.");
+  return e;
+}
+async function guestFor(c: Ctx, id: string): Promise<Row> {
+  const g = await one(`select ${GUEST}, g.pay_rev from guests g where g.id = $1`, [id]);
+  if (!g) throw new HttpError(404, "Guest not found.");
+  await eventFor(c, g.event_id);
+  return g;
+}
+const link = (c: Ctx, path: string) => `${(process.env.SITE_URL || c.origin).replace(/\/+$/, "")}${path}`;
+
+async function invite(kind: "admin" | "staff" | "reset", to: string, eventId: string | null, hours: number) {
+  const t = newToken();
+  await q(`delete from invites where kind = $1 and email = $2 and event_id is not distinct from $3::uuid`, [kind, to, eventId]);
+  await q(`insert into invites (kind, email, event_id, token_hash, expires_at) values ($1, $2, $3, $4, now() + $5 * interval '1 hour')`,
+    [kind, to, eventId, sha(t), hours]);
+  return t;
+}
+/** Emails a link if email is set up. The link is returned too, so an admin can always pass it on. */
+async function emailLink(to: string, subject: string, body: string, button: string, url: string) {
+  if (!mailReady()) return false;
+  return sendLink(to, subject, body, button, url).then(() => true, (e) => (console.error("mail", e), false));
+}
+
+/* ---------- accounts ---------- */
+const noAdmins = async () => !(await one(`select 1 from users where role = 'admin' limit 1`));
+
+on("GET", "/me", "open", async (c) => ({
+  user: c.user ?? null, needsSetup: c.user ? false : await noAdmins(), mail: mailReady(), localDb: isLocalDb(),
+}));
+on("POST", "/setup", "open", async (c) => {
+  await limit(`setup:${c.ip}`, 10);
+  const secret = process.env.ADMIN_SETUP_CODE;
+  if (!secret && process.env.VERCEL) throw new HttpError(503, "Add ADMIN_SETUP_CODE in Vercel first, then redeploy.");
+  if (secret && !sameSecret(String(c.body.code ?? "").trim(), secret.trim())) throw new HttpError(403, "That setup code isn't right.");
+  const name = str(c.body.name, 80, "Name");
+  if (!name) throw bad("Enter your name.");
+  const u = await one(
+    `insert into users (email, name, password_hash, role) select $1, $2, $3, 'admin'
+     where not exists (select 1 from users where role = 'admin') returning id`,
+    [email(c.body.email, true), name, await hashPassword(c.body.password)]);
+  if (!u) throw new HttpError(409, "An admin account already exists. Log in instead.");
+  return json({ ok: true }, 200, await startSession(u.id));
+});
+on("POST", "/login", "open", async (c) => {
+  const e = email(c.body.email, true)!;
+  await limit(`login:${c.ip}`, 30);
+  await limit(`login:${e}:${c.ip}`, 8);
+  const u = await one(`select id, password_hash from users where email = $1`, [e]);
+  if (!(await checkPassword(c.body.password, u?.password_hash))) throw new HttpError(401, "That email and password don't match.");
+  return json({ ok: true }, 200, await startSession(u!.id));
+});
+on("POST", "/logout", "open", async (c) => json({ ok: true }, 200, await endSession(c.req)));
+on("POST", "/forgot", "open", async (c) => {
+  const e = email(c.body.email, true)!;
+  await limit(`forgot:${c.ip}`, 6);
+  if (!mailReady()) throw new HttpError(503, "Email isn't set up yet. Ask another admin for a reset link.");
+  if (await one(`select 1 from users where email = $1`, [e]))
+    await emailLink(e, "Reset your password", "Use this link to choose a new password. It works for 2 hours. If you didn't ask for it, ignore this email.",
+      "Choose a new password", link(c, `/join/${await invite("reset", e, null, 2)}`));
+  return { ok: true };
+});
+const findInvite = async (t: string) => {
+  const i = await one(
+    `select i.*, e.title event, exists (select 1 from users u where u.email = i.email) known
+     from invites i left join events e on e.id = i.event_id where i.token_hash = $1 and i.expires_at > now()`, [sha(t)]);
+  if (!i) throw new HttpError(404, "This link has expired or was already used. Ask for a new one.");
+  return i;
+};
+on("GET", "/invite/:t", "open", async (c) => {
+  const i = await findInvite(c.p[0]);
+  return { kind: i.kind, email: i.email, event: i.event, known: i.known };
+});
+on("POST", "/invite/:t", "open", async (c) => {
+  await limit(`invite:${c.ip}`, 20);
+  const i = await findInvite(c.p[0]);
+  let u = await one(`select id, password_hash from users where email = $1`, [i.email]);
+  if (i.kind === "reset") {
+    if (!u) throw new HttpError(404, "That account no longer exists.");
+    await q(`update users set password_hash = $2 where id = $1`, [u.id, await hashPassword(c.body.password)]);
+    await q(`delete from sessions where user_id = $1`, [u.id]);
+  } else if (u) {
+    if (!(await checkPassword(c.body.password, u.password_hash))) throw new HttpError(401, "That password isn't right for this account.");
+    if (i.kind === "admin") await q(`update users set role = 'admin' where id = $1`, [u.id]);
+  } else {
+    const name = str(c.body.name, 80, "Name");
+    if (!name) throw bad("Enter your name.");
+    u = await one(`insert into users (email, name, password_hash, role) values ($1, $2, $3, $4) returning id`,
+      [i.email, name, await hashPassword(c.body.password), i.kind]);
+  }
+  if (i.event_id) await q(`insert into event_staff (event_id, user_id) values ($1, $2) on conflict do nothing`, [i.event_id, u!.id]);
+  await q(`delete from invites where id = $1`, [i.id]);
+  return json({ ok: true }, 200, await startSession(u!.id));
+});
+on("POST", "/profile", "user", async (c) => {
+  const name = str(c.body.name, 80, "Name");
+  if (!name) throw bad("Enter your name.");
+  if (c.body.newPassword) {
+    await limit(`pw:${c.user.id}`, 8);
+    const u = await one(`select password_hash from users where id = $1`, [c.user.id]);
+    if (!(await checkPassword(c.body.password, u?.password_hash))) throw new HttpError(401, "Your current password isn't right.");
+    const hash = await hashPassword(c.body.newPassword);
+    await q(`update users set password_hash = $2 where id = $1`, [c.user.id, hash]);
+    await q(`delete from sessions where user_id = $1`, [c.user.id]); // logs out other devices
+    await q(`update users set name = $2 where id = $1`, [c.user.id, name]);
+    return json({ ok: true }, 200, await startSession(c.user.id));
+  }
+  await q(`update users set name = $2 where id = $1`, [c.user.id, name]);
+  return { ok: true };
+});
+
+/* ---------- team ---------- */
+on("GET", "/team", "admin", async () => ({
+  admins: await q(`select id, name, email from users where role = 'admin' order by created_at`),
+  invites: await q(`select id, email, expires_at from invites where kind = 'admin' and expires_at > now() order by created_at`),
+}));
+on("POST", "/team", "admin", async (c) => {
+  const e = email(c.body.email, true)!;
+  if (await one(`select 1 from users where email = $1 and role = 'admin'`, [e])) throw new HttpError(409, "They're already an admin.");
+  const url = link(c, `/join/${await invite("admin", e, null, 72)}`);
+  const sent = await emailLink(e, "You're invited to run Schools of Branding events",
+    `${c.user.name} invited you to be an admin. The link works for 3 days.`, "Accept the invite", url);
+  return { sent, url };
+});
+on("POST", "/team/:id/reset", "admin", async (c) => {
+  const u = await one(`select email from users where id = $1`, [c.p[0]]);
+  if (!u) throw new HttpError(404, "Account not found.");
+  return { url: link(c, `/join/${await invite("reset", u.email, null, 2)}`) };
+});
+on("DELETE", "/team/:id", "admin", async (c) => {
+  if (c.p[0] === c.user.id) throw bad("You can't remove yourself.");
+  await q(`delete from users where id = $1`, [c.p[0]]);
+  await q(`delete from invites where id = $1`, [c.p[0]]);
+  return { ok: true };
+});
+
+/* ---------- events ---------- */
+on("POST", "/images", "admin", async (c) => {
+  const b = Buffer.from(String(c.body.data ?? ""), "base64");
+  if (b.length < 100 || b.length > 3e6 || b[0] !== 0xff || b[1] !== 0xd8) throw bad("That picture couldn't be used. Try another one.");
+  return (await one(`insert into images (data) values (decode($1, 'base64')) returning id`, [b.toString("base64")]))!;
+});
+on("GET", "/images/:id", "open", async (c) => {
+  const i = await one(`select encode(data, 'base64') d from images where id = $1`, [c.p[0]]);
+  if (!i) throw new HttpError(404, "Not found.");
+  return new Response(new Uint8Array(Buffer.from(i.d, "base64")), {
+    headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" },
+  });
+});
+on("GET", "/events", "user", async (c) =>
+  q(`select ${EVENT}, coalesce(n.guests, 0)::int guests, coalesce(n.checked_in, 0)::int checked_in
+     from events e left join lateral (select count(*) guests, count(checked_in_at) checked_in from guests
+       where event_id = e.id and removed_at is null) n on true
+     where $1 = 'admin' or exists (select 1 from event_staff s where s.event_id = e.id and s.user_id = $2)
+     order by e.starts_at desc nulls first`, [c.user.role, c.user.id]));
+on("GET", "/events/:id", "user", async (c) => eventFor(c, c.p[0]));
+
+async function eventInput(b: Row) {
+  const title = str(b.title, 120, "Event name");
+  if (!title) throw bad("Give the event a name.");
+  const status = ["draft", "live", "cancelled"].includes(b.status) ? b.status : "draft";
+  const starts = date(b.starts_at);
+  const ends = date(b.ends_at);
+  if (starts && ends && ends <= starts) throw bad("The event must end after it starts.");
+  const int = (v: unknown, label: string, max: number) => {
+    if (v === "" || v == null) return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > max) throw bad(`${label} must be a whole number from 1 to ${max}.`);
+    return n;
+  };
+  const map = b.online ? null : str(b.map_url, 1500, "Google Maps link");
+  if (map && !isMapUrl(map)) throw bad("That isn't a Google Maps link. In Google Maps, press Share, then Copy link.");
+  const programme = b.programme_id || null;
+  if (programme && (!new RegExp(`^${UUID}$`).test(String(programme)) || !(await one(`select 1 from programmes where id = $1`, [programme]))))
+    throw bad("That programme no longer exists. Choose another one.");
+  const row = [title, status, starts, ends, programme, Boolean(b.online), str(b.location, 300, "Location"),
+    str(b.description, 8000, "Description"), str(b.agenda, 4000, "Agenda"), str(b.pass_note, 1500, "Pass email note"),
+    int(b.age_limit, "Age limit", 99), money(b.price, "Ticket price"), int(b.capacity, "Capacity", 100000), b.image_id || null, map];
+  // Matches isOver() in src/event/api.ts. Events from the past are added for the record, so they need no capacity.
+  const over = starts && Date.parse(ends ?? starts) + (ends ? 0 : 6 * 36e5) < Date.now();
+  if (status === "live") {
+    const missing = [!starts && "date and time", !row[6] && !row[5] && "location", !row[12] && !over && "capacity"].filter(Boolean);
+    if (missing.length) throw bad(`Before publishing, add: ${missing.join(", ")}.`);
+  }
+  return row;
+}
+const COLS = "title, status, starts_at, ends_at, programme_id, online, location, description, agenda, pass_note, age_limit, price, capacity, image_id, map_url";
+on("POST", "/events", "admin", async (c) =>
+  (await one(`insert into events (${COLS}, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id`,
+    [...(await eventInput(c.body)), c.user.id]))!);
+on("PUT", "/events/:id", "admin", async (c) => {
+  const old = await eventFor(c, c.p[0]);
+  const v = await eventInput(c.body);
+  await q(`update events set (${COLS}) = ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) where id = $16`, [...v, c.p[0]]);
+  if (old.image_id && old.image_id !== v[13]) await q(`delete from images where id = $1`, [old.image_id]);
+  return { id: c.p[0] };
+});
+on("DELETE", "/events/:id", "admin", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  if (await one(`select 1 from guests where event_id = $1 limit 1`, [e.id]))
+    throw new HttpError(409, "This event has guests, so it can't be deleted. Cancel it instead.");
+  await q(`delete from events where id = $1`, [e.id]);
+  if (e.image_id) await q(`delete from images where id = $1`, [e.image_id]);
+  return { ok: true };
+});
+
+/* ---------- programmes ---------- */
+const PROGRAMME = `p.id, p.title, p.live, p.summary, p.details, p.content, p.outcomes, p.level, p.duration, p.format, p.icon, p.image_id,
+  case when p.image_id is null then p.image_url end as image_url`;
+const PCOLS = "title, live, summary, details, content, outcomes, level, duration, format, icon, image_id";
+function programmeInput(b: Row) {
+  const title = str(b.title, 120, "Programme name");
+  if (!title) throw bad("Give the programme a name.");
+  const summary = str(b.summary, 300, "Short description");
+  if (b.live && !summary) throw bad("Add a short description before showing it on the website.");
+  return [title, Boolean(b.live), summary, str(b.details, 6000, "About this programme"), str(b.content, 6000, "Course content"),
+    str(b.outcomes, 3000, "What people leave with"), str(b.level, 60, "Level"), str(b.duration, 60, "Length"), str(b.format, 60, "Format"),
+    str(b.icon, 30, "Icon"), b.image_id || null];
+}
+on("GET", "/programmes", "admin", async () =>
+  q(`select ${PROGRAMME}, (select count(*) from events e where e.programme_id = p.id)::int events from programmes p order by p.position, p.created_at`));
+on("POST", "/programmes", "admin", async (c) =>
+  (await one(`insert into programmes (${PCOLS}, position) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, (select coalesce(max(position), 0) + 1 from programmes)) returning id`,
+    programmeInput(c.body)))!);
+on("POST", "/programmes/order", "admin", async (c) => {
+  const ids = Array.isArray(c.body.ids) ? c.body.ids.map(String) : [];
+  if (!ids.length || ids.some((i: string) => !new RegExp(`^${UUID}$`).test(i))) throw bad("Refresh the page and try again.");
+  await q(`update programmes p set position = o.n from unnest($1::uuid[]) with ordinality o(id, n) where p.id = o.id`, [ids]);
+  return { ok: true };
+});
+on("PUT", "/programmes/:id", "admin", async (c) => {
+  const old = await one(`select image_id from programmes where id = $1`, [c.p[0]]);
+  if (!old) throw new HttpError(404, "Programme not found.");
+  const v = programmeInput(c.body);
+  await q(`update programmes set (${PCOLS}) = ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) where id = $12`, [...v, c.p[0]]);
+  if (old.image_id && old.image_id !== v[10]) await q(`delete from images where id = $1`, [old.image_id]);
+  return { id: c.p[0] };
+});
+/** Its events stay; they are just no longer linked to a programme. */
+on("DELETE", "/programmes/:id", "admin", async (c) => {
+  const p = await one(`delete from programmes where id = $1 returning image_id`, [c.p[0]]);
+  if (p?.image_id) await q(`delete from images where id = $1`, [p.image_id]);
+  return { ok: true };
+});
+
+/* ---------- guests ---------- */
+on("GET", "/events/:id/guests", "user", async (c) => {
+  await eventFor(c, c.p[0]);
+  return q(`select ${c.user.role === "admin" ? GUEST : DOOR} from guests g where g.event_id = $1 order by g.number desc`, [c.p[0]]);
+});
+
+/** Adds guests in one step: numbers follow on from the last one and are never reused, even with two people adding at once. */
+async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "import" | "walkin", force: boolean) {
+  if (event.status === "cancelled") throw new HttpError(409, "This event is cancelled.");
+  const rows = list.map((g, i) => {
+    try {
+      const name = str(g.name, 120, "Name");
+      if (!name) throw bad("Enter the guest's name.");
+      const price = g.price === undefined || g.price === "" ? event.price : money(g.price, "Price");
+      const paid = money(g.paid, "Amount paid");
+      if (paid > price) throw bad(`The amount paid can't be more than the price (${price}).`);
+      return { i, code: newCode(), name, email: email(g.email), phone: phone(g.phone), notes: str(g.notes, 1000, "Notes"),
+        price, paid, method: paid > 0 ? method(g.method) : null };
+    } catch (e) {
+      if (list.length > 1 && e instanceof HttpError) throw bad(`Row ${i + 1}: ${e.message}`);
+      throw e;
+    }
+  });
+  const added = await q(
+    `with e as (
+       update events set guest_seq = guest_seq + $3::int where id = $1
+         and ($4 or capacity is null or (select count(*) from guests where event_id = $1 and removed_at is null) + $3::int <= capacity)
+       returning id, guest_seq - $3::int as base),
+     r as (select * from jsonb_to_recordset($2::jsonb)
+       as x(i int, code text, name text, email text, phone text, notes text, price numeric, paid numeric, method text)),
+     g as (
+       insert into guests (event_id, number, code, name, email, phone, notes, price, source, checked_in_at, checked_in_by)
+       select e.id, e.base + r.i + 1, r.code, r.name, r.email, r.phone, r.notes, r.price, $5::text,
+         case when $5 = 'walkin' then now() end, case when $5 = 'walkin' then $6::uuid end
+       from r, e returning id, code),
+     p as (
+       insert into payments (guest_id, amount, method, taken_by)
+       select g.id, r.paid, r.method, $6::uuid from g join r using (code) where r.paid > 0)
+     select id from g`,
+    [event.id, JSON.stringify(rows), rows.length, force, source, c.user.id]);
+  if (!added.length) throw new HttpError(409, `This event is full (${event.capacity} seats).`, { full: true });
+  return added;
+}
+on("POST", "/events/:id/guests", "admin", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  const list = c.body.guests;
+  if (!Array.isArray(list) || !list.length) throw bad("Add at least one guest.");
+  if (list.length > 500) throw bad("Import up to 500 guests at a time.");
+  return addGuests(c, e, list, c.body.source === "import" ? "import" : "added", Boolean(c.body.force));
+});
+on("POST", "/events/:id/walkin", "user", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  const [g] = await addGuests(c, e, [c.body], "walkin", Boolean(c.body.force));
+  return { verdict: "in", guest: await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]) };
+});
+on("PUT", "/guests/:id", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  const name = str(c.body.name, 120, "Name");
+  if (!name) throw bad("Enter the guest's name.");
+  const price = money(c.body.price, "Price");
+  if (price < g.paid) throw bad("The price can't be less than what they've already paid. Remove a payment first.");
+  const e = email(c.body.email);
+  await q(`update guests set name = $2, email = $3, phone = $4, notes = $5, price = $6,
+             pass_status = case when email is distinct from $3 then 'none' else pass_status end where id = $1`,
+    [g.id, name, e, phone(c.body.phone), str(c.body.notes, 1000, "Notes"), price]);
+  return guestFor(c, g.id);
+});
+on("POST", "/guests/:id/remove", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  await q(`update guests set removed_at = now() where id = $1`, [g.id]);
+  return { ok: true };
+});
+on("POST", "/guests/:id/restore", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  await q(`update guests set removed_at = null where id = $1`, [g.id]);
+  return { ok: true };
+});
+on("GET", "/guests/:id/payments", "admin", async (c) =>
+  q(`select p.id, p.amount::float8 amount, p.method, p.at, u.name taken_by from payments p left join users u on u.id = p.taken_by
+     where p.guest_id = $1 order by p.at`, [c.p[0]]));
+on("POST", "/guests/:id/payment", "user", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  const amount = money(c.body.amount, "Amount");
+  if (amount <= 0) throw bad("Enter the amount received.");
+  // `paid` is the total the person was looking at: if it has changed, someone else already recorded a payment.
+  const how = method(c.body.method);
+  const clash = new HttpError(409, "Someone else just recorded a payment for this guest. Check the new balance.");
+  if (Number(c.body.paid) !== g.paid) throw clash;
+  if (g.paid + amount > g.price) throw new HttpError(409, "That's more than the balance.");
+  // pay_rev moves on with every payment, so two people pressing the button together can't both record it.
+  const r = await one(
+    `with g as (update guests set pay_rev = pay_rev + 1 where id = $1 and pay_rev = $5 returning id)
+     insert into payments (guest_id, amount, method, taken_by) select g.id, $2::numeric, $3, $4::uuid from g returning id`,
+    [g.id, amount, how, c.user.id, g.pay_rev]);
+  if (!r) throw clash;
+  return (await one(`select ${c.user.role === "admin" ? GUEST : DOOR} from guests g where g.id = $1`, [g.id]))!;
+});
+on("DELETE", "/payments/:id", "admin", async (c) => {
+  await q(`with p as (delete from payments where id = $1 returning guest_id)
+           update guests set pay_rev = pay_rev + 1 where id in (select guest_id from p)`, [c.p[0]]);
+  return { ok: true };
+});
+on("GET", "/events/:id/payments", "admin", async (c) =>
+  q(`select p.id, p.amount::float8 amount, p.method, p.at, g.name guest, g.number, u.name taken_by
+     from payments p join guests g on g.id = p.guest_id left join users u on u.id = p.taken_by
+     where g.event_id = $1 order by p.at desc`, [c.p[0]]));
+
+/* ---------- emails to guests ---------- */
+on("POST", "/guests/:id/send-pass", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  const e = await eventFor(c, g.event_id);
+  if (!g.email) throw bad("This guest has no email address.");
+  if (g.removed_at || e.status === "cancelled") throw bad("This pass is no longer valid.");
+  let png: Buffer | null = c.body.png ? Buffer.from(String(c.body.png), "base64") : null;
+  if (png && (png.length > 2e6 || png.subarray(1, 4).toString() !== "PNG")) png = null;
+  try {
+    await sendPass(g, e, png);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error("pass email", err);
+    await q(`update guests set pass_status = 'failed' where id = $1`, [g.id]);
+    throw new HttpError(502, /auth|535|credentials/i.test(String(err))
+      ? "The email account refused the login. Check SMTP_USER and SMTP_PASS."
+      : `The email to ${g.email} couldn't be sent. Check the address and try again.`);
+  }
+  await q(`update guests set pass_status = 'sent', pass_sent_at = now() where id = $1`, [g.id]);
+  return guestFor(c, g.id);
+});
+on("POST", "/guests/:id/announce", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  const subject = str(c.body.subject, 150, "Subject");
+  const message = str(c.body.message, 5000, "Message");
+  if (!g.email || !subject || !message) throw bad("Add a subject and a message.");
+  try {
+    await sendAnnouncement(g, await eventFor(c, g.event_id), subject, message);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error("announcement", err);
+    throw new HttpError(502, `The email to ${g.email} couldn't be sent.`);
+  }
+  return { ok: true };
+});
+
+/* ---------- the door ---------- */
+on("POST", "/events/:id/checkin", "user", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  if (e.status === "cancelled") return { verdict: "cancelled" };
+  const byId = typeof c.body.guestId === "string" && new RegExp(`^${UUID}$`).test(c.body.guestId);
+  const code = String(c.body.code ?? "").trim().toUpperCase();
+  const g = byId
+    ? await one(`select ${DOOR}, g.event_id from guests g where g.id = $1 and g.event_id = $2`, [c.body.guestId, e.id])
+    : await one(`select ${DOOR}, g.event_id from guests g where g.code = $1`, [code]);
+  if (!g) return { verdict: "unknown" };
+  if (g.event_id !== e.id) return { verdict: "other_event" };
+  if (g.removed_at) return { verdict: "removed", guest: g };
+  // Offline scans arrive later with the time they really happened.
+  let at = new Date(c.body.at ?? Date.now());
+  if (!(at.getTime() > Date.now() - 7 * 864e5 && at.getTime() < Date.now())) at = new Date();
+  const done = await one(
+    `update guests set checked_in_at = $2, checked_in_by = $3 where id = $1 and checked_in_at is null and removed_at is null returning checked_in_at`,
+    [g.id, at.toISOString(), c.user.id]);
+  const now = await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]);
+  return { verdict: done ? "in" : "already", guest: now };
+});
+on("POST", "/guests/:id/undo-checkin", "admin", async (c) => {
+  await q(`update guests set checked_in_at = null, checked_in_by = null where id = $1`, [c.p[0]]);
+  return { ok: true };
+});
+on("GET", "/events/:id/staff", "admin", async (c) => ({
+  staff: await q(`select u.id, u.name, u.email from event_staff s join users u on u.id = s.user_id where s.event_id = $1 order by u.name`, [c.p[0]]),
+  invites: await q(`select id, email from invites where kind = 'staff' and event_id = $1 and expires_at > now() order by created_at`, [c.p[0]]),
+}));
+on("POST", "/events/:id/staff", "admin", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  const to = email(c.body.email, true)!;
+  const url = link(c, `/join/${await invite("staff", to, e.id, 24 * 14)}`);
+  const sent = await emailLink(to, `Help at the door: ${e.title}`,
+    `${c.user.name} added you as door staff for ${e.title}. Accept to scan passes from your own phone.`, "Accept and open the scanner", url);
+  return { sent, url };
+});
+on("DELETE", "/events/:id/staff/:id", "admin", async (c) => {
+  await q(`delete from event_staff where event_id = $1 and user_id = $2`, c.p);
+  await q(`delete from invites where event_id = $1 and id = $2`, c.p);
+  return { ok: true };
+});
+
+/* ---------- public ---------- */
+/** What the home page shows. Never send the meeting link (kept in "location" for online events), the pass note or guest numbers. */
+on("GET", "/public/home", "open", async () => {
+  const over = `coalesce(e.ends_at, e.starts_at + interval '6 hours') <= now()`;
+  const list = (past: boolean) => q(
+    `select e.id, e.title, e.starts_at, e.ends_at, e.online, p.id programme_id, p.title programme, case when e.online then null else e.location end as location,
+       case when e.online then null else e.map_url end as map_url, e.description, e.agenda, e.age_limit, e.price::float8 price, e.image_id,
+       coalesce(e.capacity <= (select count(*) from guests g where g.event_id = e.id and g.removed_at is null), false) as "full"
+     from events e left join programmes p on p.id = e.programme_id and p.live
+     where e.status = 'live' and ${past ? over : `not (${over})`}
+     order by e.starts_at ${past ? "desc" : "asc"} limit ${past ? 60 : 24}`);
+  const [next, past, programmes] = await Promise.all([list(false), list(true),
+    q(`select ${PROGRAMME} from programmes p where p.live order by p.position, p.created_at`)]);
+  // Vercel keeps the answer for a minute, so a busy day doesn't mean a database query per visitor.
+  return new Response(JSON.stringify({ programmes, next, past }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=0, s-maxage=60" } });
+});
+on("GET", "/public/pass/:t", "open", async (c) => {
+  await limit(`pass:${c.ip}`, 120);
+  const g = await one(
+    `select g.name, g.number, g.code, e.title, e.starts_at, e.ends_at, e.location, e.map_url, e.online, e.status, g.removed_at
+     from guests g join events e on e.id = g.event_id where g.code = $1`, [c.p[0].toUpperCase()]);
+  if (!g) throw new HttpError(404, "Pass not found.");
+  return { ...g, valid: !g.removed_at && g.status !== "cancelled", removed_at: undefined, status: undefined };
+});
+on("POST", "/public/message", "open", async (c) => {
+  await limit(`msg:${c.ip}`, 6);
+  const name = str(c.body.name, 120, "Name");
+  const message = str(c.body.message, 4000, "Message");
+  if (!name || !message || message.length < 5) throw bad("Please add your name and a short message.");
+  await q(`insert into messages (name, email, phone, message) values ($1, $2, $3, $4)`, [name, email(c.body.email, true), phone(c.body.phone), message]);
+  return { ok: true };
+});
+on("GET", "/messages", "admin", async () => q(`select * from messages order by done, created_at desc limit 300`));
+on("POST", "/messages/:id/done", "admin", async (c) => {
+  await q(`update messages set done = $2 where id = $1`, [c.p[0], Boolean(c.body.done)]);
+  return { ok: true };
+});
+
+/* ---------- entry point ---------- */
+function json(data: unknown, status = 200, setCookie?: string) {
+  const h = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
+  if (setCookie) h.set("set-cookie", setCookie);
+  return new Response(JSON.stringify(data ?? { ok: true }), { status, headers: h });
+}
+export async function handle(req: Request): Promise<Response> {
+  try {
+    const url = new URL(req.url);
+    const path = `/${(url.searchParams.get("path") ?? url.pathname.replace(/^\/api\/?/, "")).replace(/^\/+|\/+$/g, "")}`;
+    const hit = routes.find(([m, re]) => m === req.method && re.test(path));
+    if (!hit) return json({ error: "Not found." }, 404);
+    // Browsers can't add this header from another website, so other sites can't act as a logged-in admin.
+    if (req.method !== "GET" && req.headers.get("x-sob") !== "1") return json({ error: "Request refused." }, 403);
+    const user = (await currentUser(req)) as User;
+    if (hit[2] !== "open" && !user) return json({ error: "Please log in." }, 401);
+    if (hit[2] === "admin" && user.role !== "admin") return json({ error: "Only admins can do that." }, 403);
+    let body: Row = {};
+    if (req.method !== "GET" && req.method !== "DELETE") {
+      const parsed = await req.json().catch(() => ({}));
+      if (parsed && typeof parsed === "object") body = parsed;
+    }
+    const r = await hit[3]({
+      req, user, body, p: hit[1].exec(path)!.slice(1),
+      ip: req.headers.get("x-real-ip") ?? "local",
+      origin: `${process.env.VERCEL ? "https" : url.protocol.replace(":", "")}://${req.headers.get("x-forwarded-host") ?? url.host}`,
+    });
+    return r instanceof Response ? r : json(r);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status);
+    console.error(e);
+    const setup = /DATABASE_URL/.test(String(e));
+    return json({ error: setup ? (e as Error).message : "Something went wrong on our side. Please try again." }, 500);
+  }
+}

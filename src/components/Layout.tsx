@@ -1,27 +1,32 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Nav from "./Nav";
 import Footer from "./Footer";
+import { PAGES_ON } from "../config";
 import { useReveal } from "../hooks/useReveal";
 import { setPageMeta, STATIC_TITLES } from "../lib/usePageTitle";
+
+const MessageBox = lazy(() => import("../event/MessageBox"));
 
 export default function Layout() {
   const { pathname, hash, key } = useLocation();
   useReveal(pathname);
-  const last = useRef({ pathname: "", key: "" });
+  const last = useRef({ pathname: "", key: "", hash: "" });
 
   // Tab title + description for fixed pages; data pages (programme, ticket, booking) set their own.
   useEffect(() => {
     const fixed = STATIC_TITLES[pathname.replace(/\/+$/, "") || "/"];
-    if (fixed) setPageMeta(fixed[0], fixed[1]);
+    if (fixed && (PAGES_ON || pathname === "/")) setPageMeta(fixed[0], fixed[1]);
     else if (pathname.startsWith("/admin")) setPageMeta("Admin");
-    else if (!/^\/(programmes|ticket|bookings)\//.test(pathname)) setPageMeta("Page not found");
+    else if (!/^\/(programmes|ticket|bookings|pass)\//.test(pathname)) setPageMeta("Page not found");
   }, [pathname]);
 
   // New page: start at the top, or at the #section the link points to.
   useEffect(() => {
     const samePage = last.current.pathname === pathname && last.current.key !== key;
-    last.current = { pathname, key };
+    const wasMessage = last.current.pathname === pathname && last.current.hash === "#message";
+    last.current = { pathname, key, hash };
+    if (hash === "#message" || (wasMessage && !hash)) return; // the message box opens and closes over the page
     if (!hash) {
       window.scrollTo(0, 0);
       return;
@@ -53,6 +58,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <Footer />
+      {hash === "#message" && <Suspense fallback={null}><MessageBox /></Suspense>}
     </>
   );
 }

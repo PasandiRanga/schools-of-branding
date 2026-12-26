@@ -1,8 +1,10 @@
+import { ONLINE_BOOKING } from "../config";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Clock, MapPin, MonitorPlay, Users } from "lucide-react";
 import Gallery from "../components/Gallery";
 import { supabase, errorMessage, type Booking, type Programme } from "../lib/supabase";
+import { BUSINESS } from "../data/content";
 import { useAuth } from "../lib/auth";
 import { startPayHere } from "../lib/payhere";
 import { usePageTitle } from "../lib/usePageTitle";
@@ -154,7 +156,7 @@ export default function ProgrammeDetail() {
               <Clock size={18} /> {formatTime(p.starts_at)}
               {p.ends_at ? ` to ${formatTime(p.ends_at)}` : ""} (Sri Lanka time)
             </div>
-            {p.mode !== "in_person" && <div><MonitorPlay size={18} /> Meeting link shared on your pass</div>}
+            {p.mode !== "in_person" && <div><MonitorPlay size={18} /> Meeting link sent after you register</div>}
             {p.mode !== "online" && <div><MapPin size={18} /> {p.venue || "Venue to be announced"}</div>}
             {p.capacity && (
               <div><Users size={18} /> {full ? "No seats left" : `${seatsLeft ?? p.capacity} of ${p.capacity} seats left`}</div>
@@ -174,6 +176,19 @@ export default function ProgrammeDetail() {
             <div className="alert alert-info">This programme has already started.</div>
           ) : full ? (
             <div className="alert alert-warn">Fully booked. Follow us for the next intake.</div>
+          ) : !ONLINE_BOOKING ? (
+            <div className="stack">
+              {BUSINESS.phone && (
+                <a className="btn btn-primary btn-block" href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}>Call {BUSINESS.phone}</a>
+              )}
+              <Link
+                className={`btn btn-block ${BUSINESS.phone ? "btn-ghost" : "btn-primary"}`}
+                to={`/contact?event=${encodeURIComponent(`${p.title}, ${formatDate(p.starts_at)}`)}#message-form`}
+              >
+                Register by message
+              </Link>
+              <p className="small muted">We'll reserve your seat and send you a QR pass to show at the entrance.</p>
+            </div>
           ) : !user ? (
             <div className="stack">
               <Link className="btn btn-primary btn-block" to={`/login?next=${next}`}>Log in to join</Link>

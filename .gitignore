@@ -6,3 +6,5 @@ dist
 !.env.example
 # local test accounts (contains a test password)
 supabase/seed.test.sql
+# local practice database
+.data
