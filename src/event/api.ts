@@ -25,6 +25,8 @@ export type DoorGuest = {
 export type Guest = DoorGuest & {
   event_id: string; email: string | null; phone: string | null; notes: string | null; source: "added" | "import" | "walkin";
   pass_status: "none" | "sent" | "failed"; pass_sent_at: string | null; created_at: string;
+  /** Names of the people who registered them and checked them in. Empty for older guests. */
+  added_by: string | null; checked_in_by: string | null;
 };
 export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
 export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;

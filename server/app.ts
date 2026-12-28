@@ -58,7 +58,9 @@ const EVENT = `e.id, e.title, e.status, e.starts_at, e.ends_at, e.programme_id, 
   e.pass_note, e.age_limit, e.price::float8 price, e.capacity, e.image_id, e.map_url`;
 const PAID = `coalesce((select sum(amount) from payments where guest_id = g.id), 0)::float8`;
 const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.notes, g.price::float8 price, ${PAID} paid,
-  g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at`;
+  g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at,
+  coalesce((select name from users where id = g.added_by), g.added_by_name) added_by,
+  coalesce((select name from users where id = g.checked_in_by), g.checked_in_by_name) checked_in_by`;
 // Door staff see only what they need to let someone in.
 const DOOR = `g.id, g.number, g.code, g.name, g.price::float8 price, ${PAID} paid, g.checked_in_at, g.removed_at`;
 
@@ -368,15 +370,16 @@ async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "imp
      r as (select * from jsonb_to_recordset($2::jsonb)
        as x(i int, code text, name text, email text, phone text, notes text, price numeric, paid numeric, method text)),
      g as (
-       insert into guests (event_id, number, code, name, email, phone, notes, price, source, checked_in_at, checked_in_by)
-       select e.id, e.base + r.i + 1, r.code, r.name, r.email, r.phone, r.notes, r.price, $5::text,
-         case when $5 = 'walkin' then now() end, case when $5 = 'walkin' then $6::uuid end
+       insert into guests (event_id, number, code, name, email, phone, notes, price, source, added_by, added_by_name,
+         checked_in_at, checked_in_by, checked_in_by_name)
+       select e.id, e.base + r.i + 1, r.code, r.name, r.email, r.phone, r.notes, r.price, $5::text, $6::uuid, $7::text,
+         case when $5 = 'walkin' then now() end, case when $5 = 'walkin' then $6::uuid end, case when $5 = 'walkin' then $7::text end
        from r, e returning id, code),
      p as (
        insert into payments (guest_id, amount, method, taken_by)
        select g.id, r.paid, r.method, $6::uuid from g join r using (code) where r.paid > 0)
      select id from g`,
-    [event.id, JSON.stringify(rows), rows.length, force, source, c.user.id]);
+    [event.id, JSON.stringify(rows), rows.length, force, source, c.user.id, c.user.name]);
   if (!added.length) throw new HttpError(409, `This event is full (${event.capacity} seats).`, { full: true });
   return added;
 }
@@ -498,14 +501,14 @@ on("POST", "/events/:id/checkin", "user", async (c) => {
   let at = new Date(c.body.at ?? Date.now());
   if (!(at.getTime() > Date.now() - 7 * 864e5 && at.getTime() < Date.now())) at = new Date();
   const done = await one(
-    `update guests set checked_in_at = $2, checked_in_by = $3 where id = $1 and checked_in_at is null and removed_at is null returning checked_in_at`,
-    [g.id, at.toISOString(), c.user.id]);
+    `update guests set checked_in_at = $2, checked_in_by = $3, checked_in_by_name = $4 where id = $1 and checked_in_at is null and removed_at is null returning checked_in_at`,
+    [g.id, at.toISOString(), c.user.id, c.user.name]);
   const now = await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]);
   return { verdict: done ? "in" : "already", guest: now };
 });
 on("POST", "/guests/:id/undo-checkin", "team", async (c) => {
   const g = await guestFor(c, c.p[0]);
-  await q(`update guests set checked_in_at = null, checked_in_by = null where id = $1`, [g.id]);
+  await q(`update guests set checked_in_at = null, checked_in_by = null, checked_in_by_name = null where id = $1`, [g.id]);
   return { ok: true };
 });
 on("GET", "/events/:id/staff", "admin", async (c) => ({
