@@ -150,4 +150,9 @@ export const MIGRATIONS: string[][] = [
     `update guests g set added_by = u.id, added_by_name = u.name from payments p join users u on u.id = p.taken_by
        where p.guest_id = g.id and p.at = g.created_at and g.added_by is null and g.added_by_name is null`,
   ],
+  [
+    // Deleting an event takes its guests and their payments with it, all in one step. The server asks first (see /events/:id/delete).
+    `alter table guests drop constraint if exists guests_event_id_fkey,
+       add constraint guests_event_id_fkey foreign key (event_id) references events (id) on delete cascade`,
+  ],
 ];

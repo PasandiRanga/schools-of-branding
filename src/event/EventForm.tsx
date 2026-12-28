@@ -4,9 +4,9 @@ import { ArrowLeft, CalendarDays, Check, Clock, FileText, ImagePlus, BookOpen, M
 import { isMapUrl, mapEmbed, mapLink } from "../../server/maps";
 import { shrinkImage } from "../lib/image";
 import { fromLocalInput, toLocalInput } from "../lib/format";
-import { api, imageUrl, isOver, type Ev, type Programme } from "./api";
+import { api, ApiError, imageUrl, isOver, lkr, type Ev, type Payment, type Programme } from "./api";
 import { toBase64 } from "./pass";
-import { ErrorBox, useToast } from "./ui";
+import { ErrorBox, Field, Modal, useToast } from "./ui";
 import { useEvents } from "./Shell";
 
 const EXTRAS = [["agenda", "Agenda"], ["pass_note", "Pass email note"], ["age_limit", "Age limit"]] as const;
@@ -106,16 +106,13 @@ function Form({ ev }: { ev: Ev | null }) {
       });
       await reload();
       toast(status === "live" ? (ev?.status === "live" ? "Changes saved" : over ? "Added to past events" : "Event published") : status === "cancelled" ? "Event cancelled" : "Draft saved");
-      navigate(`/admin/e/${r.id}`);
+      navigate(status === "cancelled" ? "/admin?tab=cancelled" : `/admin/e/${r.id}`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
-  async function remove() {
-    if (!confirm("Delete this event for good? This can't be undone.")) return;
-    try { await api("DELETE", `/events/${ev!.id}`); navigate("/admin"); toast("Event deleted"); reload(); } catch (e) { setError((e as Error).message); }
-  }
+  const [deleting, setDeleting] = useState(false);
   const cover = preview?.url ?? (f.image_id ? imageUrl(f.image_id) : null);
   const live = ev?.status === "live";
 
@@ -191,7 +188,7 @@ function Form({ ev }: { ev: Ev | null }) {
           <div className="row ev-new__more">
             {!live && ev?.status !== "cancelled" && <button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={() => save("draft")}>Save as draft</button>}
             {live && <button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={() => confirm("Cancel this event? Its passes stop working. Guests aren't told automatically, so send an announcement first.") && save("cancelled")}>Cancel event</button>}
-            {ev && !ev.guests && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={remove}>Delete event</button>}
+            {ev && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setDeleting(true)}>Delete event</button>}
           </div>
         </form>
 
@@ -206,7 +203,45 @@ function Form({ ev }: { ev: Ev | null }) {
           </ol>
         </aside>
       </div>
+      {deleting && <DeleteEvent ev={ev!} onClose={() => setDeleting(false)} />}
     </div>
+  );
+}
+function DeleteEvent({ ev, onClose }: { ev: Ev; onClose: () => void }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { reload } = useEvents();
+  const [list, setList] = useState(Boolean(ev.guests)); // it has a guest list, so ask for the word too
+  const [paid, setPaid] = useState(0);
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api<Payment[]>("GET", `/events/${ev.id}/payments`).then((p) => setPaid(p.reduce((n, x) => n + x.amount, 0)), () => {}); }, [ev.id]);
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("POST", `/events/${ev.id}/delete`, { guests: list });
+      navigate(ev.status === "cancelled" ? "/admin?tab=cancelled" : isOver(ev) ? "/admin?tab=past" : "/admin");
+      toast("Event deleted");
+      reload();
+    } catch (e) {
+      // Someone was added in the meantime, or the list only has removed guests.
+      if (e instanceof ApiError && e.status === 409) setList(true); else setError(e instanceof Error ? e.message : "Something went wrong.");
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title="Delete this event?" sub={ev.title} onClose={onClose}>
+      <form className="ev-delete" onSubmit={(e) => { e.preventDefault(); remove(); }}>
+        <p>{list ? <>This also deletes its guest list{ev.guests ? <> of <b>{ev.guests} {ev.guests === 1 ? "guest" : "guests"}</b></> : null}{paid > 0 && <> and payment records of <b>{lkr(paid)}</b></>}. Their passes stop working.</> : "It disappears from your events and the website."} This can't be undone.</p>
+        {list && ev.status !== "cancelled" && <p className="muted">To keep the records, cancel the event instead.</p>}
+        {list && <Field label="Type DELETE to confirm"><input autoComplete="off" autoCapitalize="characters" spellCheck={false} value={word} onChange={(e) => setWord(e.target.value)} /></Field>}
+        <ErrorBox text={error} />
+        <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Keep event</button>
+          <button className="btn btn-danger btn-sm" disabled={busy || (list && word.trim().toUpperCase() !== "DELETE")}>{busy ? "Deleting…" : "Delete event"}</button></div>
+      </form>
+    </Modal>
   );
 }
 const Row = ({ Icon, label, note, children }: { Icon: typeof Users; label: string; note?: string; children: ReactNode }) => (

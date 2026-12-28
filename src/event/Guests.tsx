@@ -318,6 +318,10 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
     try { await navigator.share({ files: [pic!.file], text: passText(g, ev) }); } catch (e) { if ((e as Error).name !== "AbortError") toast("Sharing didn't work. Download the pass instead.", true); }
   };
   const canShare = pic && typeof navigator.canShare === "function" && navigator.canShare({ files: [pic.file] });
+  // A phone can share the picture and the words together, so there it goes first.
+  // On a computer WhatsApp opens with the message, and shows a picture of the pass under its link.
+  const phone = canShare && window.matchMedia("(pointer: coarse)").matches;
+  const chat = g.phone ? `https://wa.me/${waNumber(g.phone)}?text=${encodeURIComponent(passText(g, ev))}` : "";
   const off = Boolean(g.removed_at) || ev.status === "cancelled";
   const owed = due(g);
 
@@ -326,7 +330,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
       {g.checked_in_at ? (
         <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
           {!off && <button className="btn btn-plain btn-xs" onClick={() => onTick(false)}>Undo check in</button>}</div>
-      ) : <p className="muted">{g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>}
+      ) : g.removed_at && <p className="muted">Removed. This pass no longer works.</p>}
       {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={() => onTick(true)}>Check in now</button>}
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
@@ -347,8 +351,13 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
         {!off && <div className="ev-actions">
           <button className="btn btn-primary btn-sm" disabled={!pic} onClick={() => download(pic!.file, pic!.file.name)}><Download size={16} /> Download pass</button>
           <button className="btn btn-primary btn-sm" disabled={!g.email || !mail || busy === "mail"} onClick={() => run("mail", async () => onChange(await emailPass(g, ev)), `Entry pass emailed to ${g.name}`)}><Mail size={16} /> {busy === "mail" ? "Sending…" : g.pass_status === "sent" ? "Resend email" : "Email pass"}</button>
-          {g.phone && <a className="btn btn-plain btn-sm" target="_blank" rel="noreferrer" href={`https://wa.me/${waNumber(g.phone)}?text=${encodeURIComponent(passText(g, ev))}`}><MessageCircle size={16} /> WhatsApp</a>}
-          {canShare && <button className="btn btn-plain btn-sm" onClick={share}><Share2 size={16} /> Share picture</button>}
+          {phone ? <>
+            <button className="btn btn-plain btn-sm" onClick={share}><Share2 size={16} /> Share pass</button>
+            {chat && <a className="btn btn-plain btn-sm" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp text</a>}
+          </> : <>
+            {chat && <a className="btn btn-plain btn-sm" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp</a>}
+            {canShare && <button className="btn btn-plain btn-sm" onClick={share}><Share2 size={16} /> Share pass</button>}
+          </>}
         </div>}
         <p className="muted small">{g.pass_status === "sent" ? `Emailed ${dayOf(g.pass_sent_at!)}, ${timeOf(g.pass_sent_at!)}.` : g.pass_status === "failed" ? "The last email couldn't be sent. Check the address." : !g.email ? "Add an email address to send the pass by email." : !mail ? "Pass emails are off until Gmail is connected." : "Not emailed yet."}</p>
       </section>

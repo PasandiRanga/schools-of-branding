@@ -269,6 +269,7 @@ button.ev-tick:hover i { color: var(--blue); border-color: var(--blue); }
 .ev-field > span { display: block; margin-bottom: .4rem; font-size: .92rem; font-weight: 600; }
 .ev-field small { display: block; }
 .ev-modal .field input[readonly] { color: var(--ink-soft); }
+.ev-delete p { margin: 0 0 1rem; }
 .ev-foot { display: flex; justify-content: flex-end; gap: .7rem; margin-top: 1.1rem; }
 .ev-pay { margin: 0 0 1.1rem; padding: 0; border: 0; }
 .ev-pay legend { margin-bottom: .4rem; font-size: .92rem; font-weight: 600; }
