@@ -36,7 +36,7 @@ function Page({ ev }: { ev: Ev }) {
           <Stat label="Balance to collect" value={lkr(guests.reduce((n, g) => n + due(g), 0))} />
         </div>
         <div className="ev-panel"><h2>Arrivals</h2><p className="muted small">Newest first, updates by itself.</p>
-          {!inside.length ? <p className="muted">Nobody has arrived yet.</p> : inside.slice(0, 50).map((g) => <div key={g.id} className="ev-line"><span><b>{g.name}</b><small>No. {num(g.number)}{due(g) > 0 ? ` · ${lkr(due(g))} due` : ""}</small></span><span className="small">{dayOf(g.checked_in_at!) === dayOf(new Date().toISOString()) ? "" : `${dayOf(g.checked_in_at!)}, `}{timeOf(g.checked_in_at!)}</span></div>)}</div>
+          {!inside.length ? <p className="muted">Nobody has arrived yet.</p> : inside.slice(0, 50).map((g) => <div key={g.id} className="ev-line"><span><b>{g.name}</b><small>No. {num(g.number)}{due(g) > 0 ? ` · ${lkr(due(g))} due` : ""}</small>{g.checked_in_by && <small>Checked in by {g.checked_in_by}</small>}</span><span className="small">{dayOf(g.checked_in_at!) === dayOf(new Date().toISOString()) ? "" : `${dayOf(g.checked_in_at!)}, `}{timeOf(g.checked_in_at!)}</span></div>)}</div>
         <div className="ev-panel"><h2>Door breakdown</h2>
           {kinds.map(([k, l]) => { const a = guests.filter((g) => g.source === k); return <div key={k} className="ev-kind"><span>{l}</span><b>{a.filter((g) => g.checked_in_at).length} / {a.length}</b><Bar value={a.filter((g) => g.checked_in_at).length} max={a.length} /></div>; })}</div>
         {me!.user!.role === "admin" && <Staff ev={ev} />}

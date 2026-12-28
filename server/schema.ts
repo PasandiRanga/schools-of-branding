@@ -136,4 +136,13 @@ export const MIGRATIONS: string[][] = [
     `alter table users drop constraint if exists users_role_check, add constraint users_role_check check (role in ('admin', 'member', 'staff'))`,
     `alter table invites drop constraint if exists invites_kind_check, add constraint invites_kind_check check (kind in ('admin', 'member', 'staff', 'reset'))`,
   ],
+  [
+    // Who registered each guest and who checked them in. The names stay even if the account is removed later.
+    `alter table guests add column if not exists added_by uuid references users (id) on delete set null,
+       add column if not exists added_by_name text, add column if not exists checked_in_by_name text`,
+    `update guests g set checked_in_by_name = u.name from users u where u.id = g.checked_in_by and g.checked_in_by_name is null`,
+    // A walk in was added by whoever checked them in at that same moment. For older guests it was never saved.
+    `update guests set added_by = checked_in_by, added_by_name = checked_in_by_name
+       where source = 'walkin' and checked_in_at = created_at and added_by is null and added_by_name is null`,
+  ],
 ];

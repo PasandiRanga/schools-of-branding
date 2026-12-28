@@ -96,9 +96,9 @@ function List({ ev }: { ev: Ev }) {
     } catch (e) { toast((e as Error).message, true); }
   }
   const exportCsv = () => downloadCsv(`guests ${ev.title}.csv`.replace(/[\\/:*?"<>|]/g, " "), [
-    ["Register number", "Name", "Email", "Phone", "Door code", "Price (LKR)", "Paid (LKR)", "Balance (LKR)", "Payment", "Pass", "Checked in", "Added as", "Notes"],
+    ["Register number", "Name", "Email", "Phone", "Door code", "Price (LKR)", "Paid (LKR)", "Balance (LKR)", "Payment", "Pass", "Checked in", "Checked in by", "Added as", "Added by", "Notes"],
     ...(guests ?? []).filter((g) => !g.removed_at).sort((a, b) => a.number - b.number).map((g) => [num(g.number), g.name, g.email, g.phone, g.code, g.price, g.paid, due(g), payState(g)[0],
-      passLabel(g), g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "", { added: "Added", import: "Import", walkin: "Walk in" }[g.source], g.notes]),
+      passLabel(g), g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "", g.checked_in_by, { added: "Added", import: "Import", walkin: "Walk in" }[g.source], g.added_by, g.notes]),
   ]);
 
   const total = guests?.filter((g) => !g.removed_at).length ?? 0;
@@ -137,12 +137,12 @@ function List({ ev }: { ev: Ev }) {
               <thead><tr><th>Guest</th><th>Payment</th><th>Contact</th><th>Door code</th><th>Pass</th><th>Checked in</th></tr></thead>
               <tbody>{list.slice(0, shown).map((g) => (
                 <tr key={g.id} className={g.removed_at ? "is-off" : ""}>
-                  <td><button className="ev-who" onClick={() => show(g.id)}><i>{g.name.slice(0, 1).toUpperCase()}</i><span><b>{g.name}</b><small>No. {num(g.number)}</small></span></button></td>
+                  <td><button className="ev-who" onClick={() => show(g.id)}><i>{g.name.slice(0, 1).toUpperCase()}</i><span><b>{g.name}</b><small>No. {num(g.number)}</small>{g.added_by && <small>Added by {g.added_by}</small>}</span></button></td>
                   <td data-l="Payment"><Money g={g} /></td>
                   <td data-l="Contact"><span className="ev-contact">{g.phone && <span>{g.phone}</span>}{g.email && <small>{g.email}</small>}{!g.phone && !g.email && <small>None</small>}</span></td>
                   <td data-l="Door code"><span className="mono">{g.code}</span></td>
                   <td data-l="Pass"><PassState g={g} /></td>
-                  <td data-l="Checked in">{g.checked_in_at ? <span className="ev-tick is-on"><i><Check size={16} strokeWidth={3} /></i>{timeOf(g.checked_in_at)}</span> : g.removed_at ? "" : <button className="ev-tick" aria-label={`Check in ${g.name}`} onClick={() => checkIn(g)}><i><Check size={16} strokeWidth={3} /></i>Check in</button>}</td>
+                  <td data-l="Checked in">{g.checked_in_at ? <span className="ev-tick is-on"><i><Check size={16} strokeWidth={3} /></i><span>{timeOf(g.checked_in_at)}{g.checked_in_by && <small>by {g.checked_in_by}</small>}</span></span> : g.removed_at ? "" : <button className="ev-tick" aria-label={`Check in ${g.name}`} onClick={() => checkIn(g)}><i><Check size={16} strokeWidth={3} /></i>Check in</button>}</td>
                 </tr>))}</tbody>
             </table></div>
           )}
@@ -294,9 +294,9 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onCheckIn }: {
   const owed = due(g);
 
   return (
-    <Modal side title={g.name} sub={`No. ${num(g.number)} · ${{ added: "Added", import: "Imported", walkin: "Walk in" }[g.source]} ${dayOf(g.created_at)}`} onClose={onClose}>
+    <Modal side title={g.name} sub={`No. ${num(g.number)} · ${{ added: "Added", import: "Imported", walkin: "Walk in" }[g.source]} ${dayOf(g.created_at)}${g.added_by ? ` by ${g.added_by}` : ""}`} onClose={onClose}>
       {g.checked_in_at ? (
-        <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}</small></span>
+        <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
           {!off && <button className="btn btn-plain btn-xs" disabled={busy === "undo"} onClick={() => run("undo", async () => { await api("POST", `/guests/${g.id}/undo-checkin`, {}); reload(); }, "Check in undone")}>Undo check in</button>}</div>
       ) : <p className="muted">{g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>}
       {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={onCheckIn}>Check in now</button>}
