@@ -56,7 +56,7 @@ export async function passFile(g: PassInfo, e: PassEvent): Promise<File> {
   const put = (t: string, y: number, f: string, color: string) => { x.font = f; x.fillStyle = color; x.fillText(t, 540, y); };
 
   // The event: name, date and place, together in the middle of the space above the card.
-  const blocks = [{ ...fit(x, e.title, 600, 83, 860, 130, 2), lead: 1.12 }, { ...fit(x, when, 400, 42, 860, 60, 1), lead: 1.42 }, ...(place ? [{ ...fit(x, place, 400, 42, 860, 84, 2), lead: 1.3 }] : [])];
+  const blocks = [{ ...fit(x, e.title, 600, 62, 800, 130, 2), lead: 1.12 }, { ...fit(x, when, 400, 33, 800, 60, 1), lead: 1.42 }, ...(place ? [{ ...fit(x, place, 400, 33, 800, 84, 2), lead: 1.3 }] : [])];
   let y = 322 - blocks.reduce((n, b) => n + b.lines.length * b.size * b.lead, 0) / 2;
   for (const b of blocks) for (const l of b.lines) {
     y += b.size * b.lead;
