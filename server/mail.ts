@@ -23,10 +23,10 @@ async function send(to: string, subject: string, html: string, text: string, att
   });
 }
 
-const page = (inner: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f6f2e9;color:#141b24;font-family:Helvetica,Arial,sans-serif">
+const page = (inner: string, brand = true) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f6f2e9;color:#141b24;font-family:Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:36px 16px">
 <table role="presentation" width="100%" style="max-width:520px" cellpadding="0" cellspacing="0"><tr><td align="center">
-<p style="font-size:19px;font-weight:bold;color:#0e4e86;margin:0 0 26px">Schools of <span style="color:#b98a00">Branding</span></p>${inner}
+${brand ? `<p style="font-size:19px;font-weight:bold;color:#0e4e86;margin:0 0 26px">Schools of <span style="color:#b98a00">Branding</span></p>` : ""}${inner}
 </td></tr></table></td></tr></table></body></html>`;
 
 const TZ = "Asia/Colombo";
@@ -40,10 +40,10 @@ export function whenText(e: Row) {
 export const numberText = (n: number) => String(n).padStart(3, "0");
 
 export async function sendPass(g: Row, e: Row, png: Buffer | null) {
-  const qr = await QRCode.toBuffer(g.code, { width: 520, margin: 2, errorCorrectionLevel: "M" });
   const place = e.location || (e.online ? "Online" : "");
   const map = mapLink(e);
-  const html = page(`
+  // The pass picture shows everything. Without one, the same details are written out around a plain QR code.
+  const top = png ? `<img src="cid:pass" width="520" alt="Entry pass for ${esc(g.name)}: ${esc(e.title)}, ${esc(whenText(e))}. Door code ${esc(g.code)}, register number ${numberText(g.number)}" style="display:block;width:100%;max-width:520px;height:auto;border-radius:14px">` : `
 <h1 style="font-size:32px;line-height:1.2;margin:0 0 10px">${esc(e.title)}</h1>
 <p style="font-size:17px;font-weight:bold;line-height:1.5;margin:0 0 24px">${esc(whenText(e))}${place ? ` · ${esc(place)}` : ""}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff;border:2px solid #0e4e86;border-radius:18px">
@@ -52,15 +52,17 @@ export async function sendPass(g: Row, e: Row, png: Buffer | null) {
 <tr><td align="center" style="padding:8px 16px 18px;font-size:20px;font-weight:bold">${esc(g.name)}</td></tr>
 <tr><td align="center" style="border-top:2px dashed #e4ddcd;padding:18px 16px">
 <div style="font-family:Consolas,monospace;font-size:24px;font-weight:bold;letter-spacing:3px">${esc(g.code)}</div>
-<div style="font-size:15px;color:#46515d;margin-top:6px">Register number <strong>${numberText(g.number)}</strong></div></td></tr></table>
-<p style="font-size:15px;line-height:1.6;color:#46515d;margin:22px 0 0">Hi ${esc(g.name)}, you're on the guest list for ${esc(e.title)}. If the QR code won't scan, give your register number at the door.</p>
+<div style="font-size:15px;color:#46515d;margin-top:6px">Register number <strong>${numberText(g.number)}</strong></div></td></tr></table>`;
+  const html = page(`${top}
+<p style="font-size:15px;line-height:1.6;color:#46515d;margin:22px 0 0">Hi ${esc(g.name)}, you're on the guest list for ${esc(e.title)}. If the QR code won't scan, give your door code <strong>${esc(g.code)}</strong> or register number <strong>${numberText(g.number)}</strong> at the door.</p>
 ${map ? `<p style="margin:18px 0 0"><a href="${esc(map)}" style="color:#1b75bc;font-size:16px;font-weight:bold">Get directions on Google Maps</a></p>` : ""}
 ${e.pass_note ? `<p style="font-size:15px;line-height:1.6;margin:16px 0 0">${lines(e.pass_note)}</p>` : ""}
-${e.age_limit ? `<p style="font-size:14px;color:#46515d;margin:14px 0 0">This event is for ages ${Number(e.age_limit)} and over.</p>` : ""}`);
+${e.age_limit ? `<p style="font-size:14px;color:#46515d;margin:14px 0 0">This event is for ages ${Number(e.age_limit)} and over.</p>` : ""}`, !png);
   const text = [`Hi ${g.name}, you're on the guest list for ${e.title}.`, whenText(e), place, map && `Directions: ${map}`, `Door code: ${g.code}`,
     `Register number: ${numberText(g.number)}`, e.pass_note, "Schools of Branding"].filter(Boolean).join("\n");
-  const files: Attachment[] = [{ filename: "qr.png", content: qr, contentType: "image/png", cid: "qr" }];
-  if (png) files.push({ filename: `pass-${numberText(g.number)}.png`, content: png, contentType: "image/png" });
+  // Shown in the email itself, and attached as well so it's easy to save.
+  const files: Attachment[] = png ? [{ filename: "pass.png", content: png, contentType: "image/png", cid: "pass" }, { filename: `pass-${numberText(g.number)}.png`, content: png, contentType: "image/png" }]
+    : [{ filename: "qr.png", content: await QRCode.toBuffer(g.code, { width: 520, margin: 2, errorCorrectionLevel: "M" }), contentType: "image/png", cid: "qr" }];
   await send(g.email, `Your entry pass for ${e.title}`, html, text, files);
 }
 

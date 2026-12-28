@@ -107,9 +107,9 @@
 /* a tick box, like ticking a name off a paper list */
 .ev-tick { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; padding: 0; font-size: .95rem; font-weight: 600; color: var(--ink); background: none; border: 0; white-space: nowrap; }
 .ev-tick i { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: transparent; background: #fff; border: 2px solid #8b93a0; border-radius: 7px; }
-button.ev-tick:not(:disabled):hover i { color: var(--blue); border-color: var(--blue); }
+button.ev-tick:hover i { color: var(--blue); border-color: var(--blue); }
 .ev-tick.is-on { color: #1f5c3b; text-align: left; }
-.ev-tick.is-on i, button.ev-tick.is-on:not(:disabled):hover i { color: #fff; background: #2f7d53; border-color: #2f7d53; }
+.ev-tick.is-on i, button.ev-tick.is-on:hover i { color: #fff; background: #2f7d53; border-color: #2f7d53; }
 .ev-tick small { display: block; min-width: 6.6rem; max-width: 9rem; font-weight: 500; line-height: 1.3; color: var(--ink-soft); white-space: normal; overflow-wrap: break-word; }
 .ev-contact > span { white-space: nowrap; }
 .ev-arrived { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .8rem 1rem; color: #1f5c3b; background: #e6f4ec; border-radius: var(--r-md); }
@@ -148,7 +148,6 @@ button.ev-tick:not(:disabled):hover i { color: var(--blue); border-color: var(--
 .ev-owe { display: grid; grid-template-columns: 1fr auto; gap: .4rem 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .ev-owe .ev-bar { grid-column: 1 / -1; }
 .ev-owe a, .ev-panel p a { color: var(--blue); }
-.ev-doorsay { margin: 0 0 .9rem; }
 .ev-door { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; align-items: start; }
 .ev-door > .ev-stats { grid-column: 1 / -1; margin: 0; }
 .ev-door > .ev-panel { margin: 0; }
@@ -296,7 +295,7 @@ button.ev-tick:not(:disabled):hover i { color: var(--blue); border-color: var(--
 .ev-dl dd { margin: 0; overflow-wrap: anywhere; }
 .ev-dl a { color: var(--blue); }
 .ev-remove { width: 100%; min-height: 48px; margin-top: 1rem; font-size: 1rem; font-weight: 700; color: #a32626; background: none; border: 0; }
-.ev-toasts { position: fixed; z-index: 100; bottom: 1.4rem; left: 50%; display: grid; gap: .5rem; width: max-content; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }
+.ev-toasts { position: fixed; z-index: 100; inset: auto auto 1.4rem 50%; display: grid; gap: .5rem; padding: 0; margin: 0; overflow: visible; background: none; border: 0; width: max-content; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }
 .ev-toasts div { display: flex; align-items: center; gap: .6rem; padding: .8rem 1.2rem; font-weight: 600; color: #fff; background: var(--ink); border-radius: var(--r-md); box-shadow: var(--shadow-md); }
 .ev-toasts svg { flex: none; color: #7fd6a4; }
 .ev-toasts .is-bad { background: #8a1f1f; }

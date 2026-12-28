@@ -32,14 +32,12 @@ function PassState({ g }: { g: Guest }) {
   return <span className={`ev-pass ${failed ? "is-bad" : ""}`}><Icon size={18} /><span>{passLabel(g)}{!g.removed_at && g.pass_status === "sent" && g.pass_sent_at && <small>{dayOf(g.pass_sent_at)}</small>}</span></span>;
 }
 
-/** The check in box. It can be ticked on the event's day only. Pressing it again takes the check in back. */
+/** The check in box. Pressing it again takes the check in back. */
 function Tick({ g, ev, onTick }: { g: Guest; ev: Ev; onTick: (on: boolean) => void }) {
   const on = Boolean(g.checked_in_at);
   const inside = <><i><Check size={16} strokeWidth={3} /></i>{on ? <span>{timeOf(g.checked_in_at!)}{g.checked_in_by && <small>by {g.checked_in_by}</small>}</span> : "Check in"}</>;
-  const day = doorDay(ev);
   // After the event the ticks are the record of who came, so they can only be undone from the guest's details.
-  if (g.removed_at || ev.status === "cancelled" || (on && day === "after")) return on ? <span className="ev-tick is-on">{inside}</span> : null;
-  if (!on && day !== "open") return <button className="ev-tick" disabled title={doorSay(ev)} aria-label={`Check in ${g.name}`}>{inside}</button>;
+  if (g.removed_at || ev.status === "cancelled" || (on && doorDay(ev) === "after")) return on ? <span className="ev-tick is-on">{inside}</span> : null;
   return <button className={`ev-tick ${on ? "is-on" : ""}`} aria-pressed={on} aria-label={on ? `Undo check in for ${g.name}` : `Check in ${g.name}`} title={on ? "Press to undo the check in" : undefined} onClick={() => onTick(!on)}>{inside}</button>;
 }
 
@@ -103,6 +101,7 @@ function List({ ev }: { ev: Ev }) {
   /** Show the tick straight away, then save it. If it can't be saved, the tick goes back to how it was. */
   async function tick(g: Guest, on: boolean) {
     if (saving.current.has(g.id)) return;
+    if (on && doorDay(ev) !== "open") return toast(doorSay(ev), true);
     saving.current.add(g.id);
     const mark = (at: string | null, by: string | null) => setGuests((l) => l?.map((x) => (x.id === g.id ? { ...x, checked_in_at: at, checked_in_by: by } : x)) ?? null);
     const mine = me!.user!.name;
@@ -155,7 +154,6 @@ function List({ ev }: { ev: Ev }) {
               return (k === "owe" || k === "removed") && !n && tab !== k ? null : <button key={k} className={tab === k ? "is-on" : ""} onClick={() => setTab(k)}>{label} <em>{n}</em></button>;
             })}
           </div>
-          {ev.status !== "cancelled" && total > 0 && doorSay(ev) && <p className="muted small ev-doorsay">{doorSay(ev)}</p>}
           <label className="ev-search"><Search size={18} /><input type="search" placeholder="Search name, phone, code or number" aria-label="Search this list" value={find} onChange={(e) => setFind(e.target.value)} /></label>
           {!list.length ? (
             <div className="ev-empty"><Users /><b>{find || tab !== "all" ? "Nobody here" : "No guests yet"}</b>
@@ -329,7 +327,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
         <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
           {!off && <button className="btn btn-plain btn-xs" onClick={() => onTick(false)}>Undo check in</button>}</div>
       ) : <p className="muted">{g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>}
-      {!off && !g.checked_in_at && <><button className="btn btn-accent btn-block" disabled={doorDay(ev) !== "open"} onClick={() => onTick(true)}>Check in now</button>{doorSay(ev) && <p className="muted small">{doorSay(ev)}</p>}</>}
+      {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={() => onTick(true)}>Check in now</button>}
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}

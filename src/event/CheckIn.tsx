@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Megaphone } from "lucide-react";
-import { api, dayOf, doorSay, lkr, due, num, timeOf, type Ev, type Guest } from "./api";
+import { api, dayOf, lkr, due, num, timeOf, type Ev, type Guest } from "./api";
 import { Bar, ErrorBox, Field, Modal, Stat, useSession, useToast } from "./ui";
 import { ScanButton, useEvent } from "./Shell";
 import { LinkBox } from "./Pages";
@@ -28,7 +28,6 @@ function Page({ ev }: { ev: Ev }) {
         <div className="row">{me!.user!.role === "admin" && <button className="btn btn-plain btn-sm" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>}
           <ScanButton ev={ev} /></div></div>
       <ErrorBox text={error} />
-      {ev.status !== "cancelled" && doorSay(ev) && <div className="alert alert-info">{doorSay(ev)}</div>}
       <div className="ev-door">
         <div className="ev-stats">
           <div className="ev-stat ev-stat--big"><span>Checked in</span><b>{inside.length}<i> / {guests.length}</i></b><Bar value={inside.length} max={guests.length} /><small>{pct}% · {guests.length - inside.length} remaining</small></div>

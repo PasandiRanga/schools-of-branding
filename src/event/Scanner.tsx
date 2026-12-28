@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import jsQR from "jsqr";
-import { CalendarDays, Camera, Check, Flashlight, UserPlus, WifiOff, X } from "lucide-react";
+import { Camera, Check, Flashlight, UserPlus, WifiOff, X } from "lucide-react";
 import { api, ApiError, doorDay, doorSay, due, lkr, num, payState, timeOf, type DoorGuest, type Ev, type Method } from "./api";
 import { ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { MethodField, matches } from "./Guests";
@@ -17,7 +17,7 @@ const SAY: Record<Verdict["verdict"], [string, "ok" | "warn" | "bad", string]> =
   other_event: ["Wrong event", "bad", "This pass is for a different event."],
   unknown: ["Pass not found", "bad", "No guest has this code."],
   cancelled: ["Event cancelled", "bad", "Passes for this event no longer work."],
-  not_today: ["Not the event day", "bad", "Guests can only be checked in on the day of the event."],
+  not_today: ["Not checked in", "warn", ""],
 };
 const codeIn = (t: string) => /SOB-[2-9A-HJ-NP-Z]{8}(?![0-9A-Z])/i.exec(t)?.[0].toUpperCase() ?? null;
 
@@ -114,21 +114,22 @@ function Scanner({ ev }: { ev: Ev }) {
       <header><div><b>{ev.title}</b><span>{live.filter((g) => g.checked_in_at).length} of {live.length} checked in</span></div>
         {offline && <em><WifiOff size={15} /> Offline{waiting.length ? `, ${waiting.length} to sync` : ""}</em>}
         <button className="ev-icon" aria-label="Close scanner" onClick={() => navigate(door ? "/admin" : `/admin/e/${ev.id}/check-in`)}><X size={24} /></button></header>
-      {doorDay(ev) !== "open" && !result ? <div className="ev-cam__off"><CalendarDays size={34} /><p>{doorSay(ev)}</p></div> : <>
       <CameraView paused={busy || Boolean(result) || walkin} onCode={onScan} />
       <div className="ev-scan__foot">
         {found.length > 0 && <div className="ev-found">{found.map((g) => (
           <button key={g.id} type="button" disabled={busy} onClick={() => check({ guestId: g.id })}><span><b>{g.name}</b><small>No. {num(g.number)} · {payState(g)[0]}{due(g) > 0 ? `, ${lkr(due(g))} due` : ""}</small></span><em>{g.checked_in_at ? "Checked in" : "Check in"}</em></button>))}</div>}
         <form onSubmit={submit}><input aria-label="Code, register number or name" placeholder="Or enter a code, number or name" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn btn-primary" disabled={busy || !text.trim()}>Check in</button></form>
-        <button className="ev-walkin" onClick={() => setWalkin(true)}><UserPlus size={18} /> Add a walk in</button>
-      </div></>}
-      {result && <Result r={result} onNext={() => setResult(null)} onPaid={(g) => { setResult({ ...result, guest: g }); setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x))); }} />}
+        <button className="ev-walkin" onClick={() => (doorDay(ev) === "open" ? setWalkin(true) : setResult({ verdict: "not_today" }))}><UserPlus size={18} /> Add a walk in</button>
+      </div>
+      {result && <Result r={result} ev={ev} onNext={() => setResult(null)} onPaid={(g) => { setResult({ ...result, guest: g }); setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x))); }} />}
       {walkin && <Walkin ev={ev} onClose={() => setWalkin(false)} onAdded={(r) => { setWalkin(false); setResult(r); sync(); }} />}
     </div>
   );
 }
-function Result({ r, onNext, onPaid }: { r: Verdict; onNext: () => void; onPaid: (g: DoorGuest) => void }) {
-  const [title, tone, note] = SAY[r.verdict];
+function Result({ r, ev, onNext, onPaid }: { r: Verdict; ev: Ev; onNext: () => void; onPaid: (g: DoorGuest) => void }) {
+  const early = r.verdict === "not_today";
+  const [title, tone] = early && doorDay(ev) === "before" ? ["Event has not started yet", "warn"] : SAY[r.verdict];
+  const note = early ? doorSay(ev).replace("The event has not started yet. ", "") || "The event date may have changed. Refresh this page." : SAY[r.verdict][2];
   const g = r.guest;
   const [method, setMethod] = useState<Method>("cash");
   const [amount, setAmount] = useState("");
@@ -137,7 +138,7 @@ function Result({ r, onNext, onPaid }: { r: Verdict; onNext: () => void; onPaid:
   const next = useRef<HTMLButtonElement>(null);
   useEffect(() => next.current?.focus(), []);
   const owed = g ? due(g) : 0;
-  const valid = tone !== "bad";
+  const valid = tone !== "bad" && !early;
   async function pay(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -152,7 +153,7 @@ function Result({ r, onNext, onPaid }: { r: Verdict; onNext: () => void; onPaid:
         <h2>{title}</h2>
         {r.verdict === "already" && g?.checked_in_at && <p>at {timeOf(g.checked_in_at)}</p>}
         {note && <p>{note}</p>}
-        {g && <><strong>{g.name}</strong><p>Register number {num(g.number)}</p></>}
+        {g && !early && <><strong>{g.name}</strong><p>Register number {num(g.number)}</p></>}
         {g && valid && (
           <div className="ev-verdict__pay">
             <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span>
@@ -161,7 +162,7 @@ function Result({ r, onNext, onPaid }: { r: Verdict; onNext: () => void; onPaid:
               <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
               <MethodField value={method} onChange={setMethod} /><button className="btn btn-accent btn-sm" disabled={busy}>Record payment</button></form>}
           </div>)}
-        <button ref={next} className="btn btn-plain ev-next" onClick={onNext}>Next guest</button>
+        <button ref={next} className="btn btn-plain ev-next" onClick={onNext}>{early ? "Close" : "Next guest"}</button>
       </div>
     </div>
   );

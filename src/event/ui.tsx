@@ -34,10 +34,18 @@ export function Toasts({ children }: { children: ReactNode }) {
     setList((l) => [...l.slice(-2), { id, text, bad }]);
     setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), bad ? 7000 : 3500);
   }, []);
+  // An open panel sits above everything else on the page, so the messages have to be lifted over it each time.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const b = box.current;
+    if (!b?.showPopover) return;
+    if (b.matches(":popover-open")) b.hidePopover();
+    if (list.length) b.showPopover();
+  }, [list]);
   return (
     <ToastCtx.Provider value={add}>
       {children}
-      <div className="ev-toasts" role="status">
+      <div ref={box} popover="manual" className="ev-toasts" role="status">
         {list.map((t) => <div key={t.id} className={t.bad ? "is-bad" : ""}>{t.bad ? <X size={18} /> : <Check size={18} />}{t.text}</div>)}
       </div>
     </ToastCtx.Provider>
