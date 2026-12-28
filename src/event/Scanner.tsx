@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import jsQR from "jsqr";
-import { Camera, Check, Flashlight, UserPlus, WifiOff, X } from "lucide-react";
-import { api, ApiError, due, lkr, num, payState, timeOf, type DoorGuest, type Ev, type Method } from "./api";
+import { CalendarDays, Camera, Check, Flashlight, UserPlus, WifiOff, X } from "lucide-react";
+import { api, ApiError, doorDay, doorSay, due, lkr, num, payState, timeOf, type DoorGuest, type Ev, type Method } from "./api";
 import { ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { MethodField, matches } from "./Guests";
 import { useEvent, useEvents } from "./Shell";
 
-type Verdict = { verdict: "in" | "already" | "pending" | "removed" | "other_event" | "unknown" | "cancelled"; guest?: DoorGuest };
+type Verdict = { verdict: "in" | "already" | "pending" | "removed" | "other_event" | "unknown" | "cancelled" | "not_today"; guest?: DoorGuest };
 type Waiting = { guestId: string; at: string };
 const SAY: Record<Verdict["verdict"], [string, "ok" | "warn" | "bad", string]> = {
   in: ["Checked in", "ok", ""],
@@ -17,6 +17,7 @@ const SAY: Record<Verdict["verdict"], [string, "ok" | "warn" | "bad", string]> =
   other_event: ["Wrong event", "bad", "This pass is for a different event."],
   unknown: ["Pass not found", "bad", "No guest has this code."],
   cancelled: ["Event cancelled", "bad", "Passes for this event no longer work."],
+  not_today: ["Not the event day", "bad", "Guests can only be checked in on the day of the event."],
 };
 const codeIn = (t: string) => /SOB-[2-9A-HJ-NP-Z]{8}(?![0-9A-Z])/i.exec(t)?.[0].toUpperCase() ?? null;
 
@@ -51,6 +52,7 @@ function Scanner({ ev }: { ev: Ev }) {
         const r = await api<Verdict>("POST", `/events/${ev.id}/checkin`, w);
         save(wait.current.filter((x) => x.guestId !== w.guestId));
         if (r.verdict === "already") toast(`${r.guest?.name} had already been checked in on another phone`, true);
+        else if (r.verdict === "not_today") toast(`${r.guest?.name} wasn't checked in, because the event is on another day now`, true);
         else if (r.verdict !== "in") toast(`${r.guest?.name ?? "A guest"} was let in offline, but their pass isn't valid`, true);
       }
       setList(await api<DoorGuest[]>("GET", `/events/${ev.id}/guests`));
@@ -79,6 +81,7 @@ function Scanner({ ev }: { ev: Ev }) {
         if (!g) setResult({ verdict: "unknown" });
         else if (g.removed_at) setResult({ verdict: "removed", guest: g });
         else if (g.checked_in_at) setResult({ verdict: "already", guest: g });
+        else if (doorDay(ev) !== "open") setResult({ verdict: "not_today", guest: g });
         else {
           const at = new Date().toISOString();
           save([...wait.current, { guestId: g.id, at }]);
@@ -89,7 +92,7 @@ function Scanner({ ev }: { ev: Ev }) {
     }
     setText("");
     setBusy(false);
-  }, [ev.id, list, save, toast]);
+  }, [ev, list, save, toast]);
 
   const onScan = useCallback((t: string) => {
     navigator.vibrate?.(60);
@@ -111,13 +114,14 @@ function Scanner({ ev }: { ev: Ev }) {
       <header><div><b>{ev.title}</b><span>{live.filter((g) => g.checked_in_at).length} of {live.length} checked in</span></div>
         {offline && <em><WifiOff size={15} /> Offline{waiting.length ? `, ${waiting.length} to sync` : ""}</em>}
         <button className="ev-icon" aria-label="Close scanner" onClick={() => navigate(door ? "/admin" : `/admin/e/${ev.id}/check-in`)}><X size={24} /></button></header>
+      {doorDay(ev) !== "open" && !result ? <div className="ev-cam__off"><CalendarDays size={34} /><p>{doorSay(ev)}</p></div> : <>
       <CameraView paused={busy || Boolean(result) || walkin} onCode={onScan} />
       <div className="ev-scan__foot">
         {found.length > 0 && <div className="ev-found">{found.map((g) => (
           <button key={g.id} type="button" disabled={busy} onClick={() => check({ guestId: g.id })}><span><b>{g.name}</b><small>No. {num(g.number)} · {payState(g)[0]}{due(g) > 0 ? `, ${lkr(due(g))} due` : ""}</small></span><em>{g.checked_in_at ? "Checked in" : "Check in"}</em></button>))}</div>}
         <form onSubmit={submit}><input aria-label="Code, register number or name" placeholder="Or enter a code, number or name" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn btn-primary" disabled={busy || !text.trim()}>Check in</button></form>
         <button className="ev-walkin" onClick={() => setWalkin(true)}><UserPlus size={18} /> Add a walk in</button>
-      </div>
+      </div></>}
       {result && <Result r={result} onNext={() => setResult(null)} onPaid={(g) => { setResult({ ...result, guest: g }); setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x))); }} />}
       {walkin && <Walkin ev={ev} onClose={() => setWalkin(false)} onAdded={(r) => { setWalkin(false); setResult(r); sync(); }} />}
     </div>

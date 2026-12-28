@@ -3,6 +3,7 @@ import { isLocalDb, one, q, type Row } from "./db.js";
 import {
   checkPassword, currentUser, endSession, hashPassword, HttpError, limit, newToken, sameSecret, sha, startSession, type User,
 } from "./auth.js";
+import { doorDay, doorSay } from "./day.js";
 import { isMapUrl } from "./maps.js";
 import { mailReady, sendAnnouncement, sendContact, sendLink, sendPass } from "./mail.js";
 
@@ -392,6 +393,7 @@ on("POST", "/events/:id/guests", "team", async (c) => {
 });
 on("POST", "/events/:id/walkin", "user", async (c) => {
   const e = await eventFor(c, c.p[0]);
+  if (e.status !== "cancelled" && doorDay(e) !== "open") throw new HttpError(409, doorSay(e)); // a walk in is checked in at once
   const [g] = await addGuests(c, e, [c.body], "walkin", Boolean(c.body.force));
   return { verdict: "in", guest: await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]) };
 });
@@ -500,6 +502,7 @@ on("POST", "/events/:id/checkin", "user", async (c) => {
   // Offline scans arrive later with the time they really happened.
   let at = new Date(c.body.at ?? Date.now());
   if (!(at.getTime() > Date.now() - 7 * 864e5 && at.getTime() < Date.now())) at = new Date();
+  if (!g.checked_in_at && doorDay(e, at) !== "open") return { verdict: "not_today", guest: g };
   const done = await one(
     `update guests set checked_in_at = $2, checked_in_by = $3, checked_in_by_name = $4 where id = $1 and checked_in_at is null and removed_at is null returning checked_in_at`,
     [g.id, at.toISOString(), c.user.id, c.user.name]);

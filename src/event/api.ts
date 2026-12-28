@@ -1,3 +1,5 @@
+export { doorDay, doorSay } from "../../server/day";
+
 /** "member" looks after guests on every event, "staff" is door staff on their own events. The owner is the one main admin. */
 export type Role = "admin" | "member" | "staff";
 export type User = { id: string; email: string; name: string; role: Role; owner: boolean };
