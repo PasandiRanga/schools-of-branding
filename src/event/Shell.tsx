@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, CalendarDays, ExternalLink, Inbox, LayoutGrid, LogOut, Menu, Plus, ScanLine, UserCog, Users, UsersRound, Wallet, X } from "lucide-react";
-import { api, type Ev } from "./api";
+import { api, doorDay, doorSay, type Ev } from "./api";
 import { useSession } from "./ui";
 
 type Data = { events: Ev[] | null; error: string | null; reload: () => Promise<void> };
@@ -12,6 +12,13 @@ export const useEvent = () => {
   const { id } = useParams();
   return useEvents().events?.find((e) => e.id === id) ?? null;
 };
+
+/** Opens the scanner. It can only be pressed on the day of the event. */
+export function ScanButton({ ev }: { ev: Ev }) {
+  const inside = <><ScanLine size={18} /> Launch scanner</>;
+  return doorDay(ev) === "open" ? <Link className="btn btn-accent btn-sm" to={`/admin/e/${ev.id}/scan`}>{inside}</Link>
+    : <button className="btn btn-accent btn-sm" disabled title={doorSay(ev)}>{inside}</button>;
+}
 
 export function Guard() {
   const { me, error } = useSession();

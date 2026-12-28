@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useSearchParams } from "react-router-dom";
 import { Ban, Check, Download, FileUp, Mail, MailCheck, MailWarning, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
 import { downloadCsv } from "../lib/csv";
-import { api, ApiError, dayOf, due, lkr, METHODS, num, payState, timeOf, type Ev, type Guest, type Method, type Payment } from "./api";
+import { api, ApiError, dayOf, doorDay, doorSay, due, lkr, METHODS, num, payState, timeOf, type DoorGuest, type Ev, type Guest, type Method, type Payment } from "./api";
 import { download, passFile, passText, toBase64, waNumber } from "./pass";
 import { Bar, ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
@@ -32,6 +32,17 @@ function PassState({ g }: { g: Guest }) {
   return <span className={`ev-pass ${failed ? "is-bad" : ""}`}><Icon size={18} /><span>{passLabel(g)}{!g.removed_at && g.pass_status === "sent" && g.pass_sent_at && <small>{dayOf(g.pass_sent_at)}</small>}</span></span>;
 }
 
+/** The check in box. It can be ticked on the event's day only. Pressing it again takes the check in back. */
+function Tick({ g, ev, onTick }: { g: Guest; ev: Ev; onTick: (on: boolean) => void }) {
+  const on = Boolean(g.checked_in_at);
+  const inside = <><i><Check size={16} strokeWidth={3} /></i>{on ? <span>{timeOf(g.checked_in_at!)}{g.checked_in_by && <small>by {g.checked_in_by}</small>}</span> : "Check in"}</>;
+  const day = doorDay(ev);
+  // After the event the ticks are the record of who came, so they can only be undone from the guest's details.
+  if (g.removed_at || ev.status === "cancelled" || (on && day === "after")) return on ? <span className="ev-tick is-on">{inside}</span> : null;
+  if (!on && day !== "open") return <button className="ev-tick" disabled title={doorSay(ev)} aria-label={`Check in ${g.name}`}>{inside}</button>;
+  return <button className={`ev-tick ${on ? "is-on" : ""}`} aria-pressed={on} aria-label={on ? `Undo check in for ${g.name}` : `Check in ${g.name}`} title={on ? "Press to undo the check in" : undefined} onClick={() => onTick(!on)}>{inside}</button>;
+}
+
 const TABS = [["all", "All"], ["in", "Checked in"], ["pending", "Pending"], ["list", "Imports & walk ins"], ["owe", "Balance due"], ["removed", "Removed"]] as const;
 type Tab = (typeof TABS)[number][0];
 const inTab = (g: Guest, t: Tab) =>
@@ -57,6 +68,7 @@ function List({ ev }: { ev: Ev }) {
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [shown, setShown] = useState(100);
   const stop = useRef(false);
+  const saving = useRef(new Set<string>());
   const load = useCallback(async () => {
     try { setGuests(await api<Guest[]>("GET", `/events/${ev.id}/guests`)); setError(null); } catch (e) { setError((e as Error).message); }
   }, [ev.id]);
@@ -88,12 +100,28 @@ function List({ ev }: { ev: Ev }) {
     if (failed) toast(`${failed} not sent. ${last}`, true);
     else if (!stop.current) toast("All passes emailed");
   }
-  async function checkIn(g: Guest) {
+  /** Show the tick straight away, then save it. If it can't be saved, the tick goes back to how it was. */
+  async function tick(g: Guest, on: boolean) {
+    if (saving.current.has(g.id)) return;
+    saving.current.add(g.id);
+    const mark = (at: string | null, by: string | null) => setGuests((l) => l?.map((x) => (x.id === g.id ? { ...x, checked_in_at: at, checked_in_by: by } : x)) ?? null);
+    const mine = me!.user!.name;
+    mark(on ? new Date().toISOString() : null, on ? mine : null);
     try {
-      const r = await api<{ verdict: string }>("POST", `/events/${ev.id}/checkin`, { guestId: g.id });
-      toast(r.verdict === "in" ? `${g.name} is checked in` : r.verdict === "already" ? `${g.name} was already checked in` : "This pass isn't valid", !["in", "already"].includes(r.verdict));
-      refresh();
-    } catch (e) { toast((e as Error).message, true); }
+      if (on) {
+        const r = await api<{ verdict: string; guest?: DoorGuest }>("POST", `/events/${ev.id}/checkin`, { guestId: g.id });
+        if (r.verdict === "in") { mark(r.guest!.checked_in_at, mine); toast(`${g.name} is checked in`); }
+        else { mark(g.checked_in_at, g.checked_in_by); load(); toast(r.verdict === "already" ? `${g.name} was already checked in` : r.verdict === "not_today" ? doorSay(ev) || "Guests can only be checked in on the day of the event." : "This pass isn't valid", r.verdict !== "already"); }
+      } else {
+        await api("POST", `/guests/${g.id}/undo-checkin`, {});
+        toast(`Check in undone for ${g.name}`);
+      }
+      reload();
+    } catch (e) {
+      mark(g.checked_in_at, g.checked_in_by);
+      load(); // the save may have worked even though the answer was lost
+      toast((e as Error).message, true);
+    } finally { saving.current.delete(g.id); }
   }
   const exportCsv = () => downloadCsv(`guests ${ev.title}.csv`.replace(/[\\/:*?"<>|]/g, " "), [
     ["Register number", "Name", "Email", "Phone", "Door code", "Price (LKR)", "Paid (LKR)", "Balance (LKR)", "Payment", "Pass", "Checked in", "Checked in by", "Added as", "Added by", "Notes"],
@@ -127,6 +155,7 @@ function List({ ev }: { ev: Ev }) {
               return (k === "owe" || k === "removed") && !n && tab !== k ? null : <button key={k} className={tab === k ? "is-on" : ""} onClick={() => setTab(k)}>{label} <em>{n}</em></button>;
             })}
           </div>
+          {ev.status !== "cancelled" && total > 0 && doorSay(ev) && <p className="muted small ev-doorsay">{doorSay(ev)}</p>}
           <label className="ev-search"><Search size={18} /><input type="search" placeholder="Search name, phone, code or number" aria-label="Search this list" value={find} onChange={(e) => setFind(e.target.value)} /></label>
           {!list.length ? (
             <div className="ev-empty"><Users /><b>{find || tab !== "all" ? "Nobody here" : "No guests yet"}</b>
@@ -137,12 +166,12 @@ function List({ ev }: { ev: Ev }) {
               <thead><tr><th>Guest</th><th>Payment</th><th>Contact</th><th>Door code</th><th>Pass</th><th>Checked in</th></tr></thead>
               <tbody>{list.slice(0, shown).map((g) => (
                 <tr key={g.id} className={g.removed_at ? "is-off" : ""}>
-                  <td><button className="ev-who" onClick={() => show(g.id)}><i>{g.name.slice(0, 1).toUpperCase()}</i><span><b>{g.name}</b><small>No. {num(g.number)}</small>{g.added_by && <small>Added by {g.added_by}</small>}</span></button></td>
+                  <td><button className="ev-who" onClick={() => show(g.id)}><i>{g.name.slice(0, 1).toUpperCase()}</i><span><b>{g.name}</b><small>No. {num(g.number)}</small><small>{g.added_by ? `Added by ${g.added_by}` : "Added by: not recorded"}</small></span></button></td>
                   <td data-l="Payment"><Money g={g} /></td>
                   <td data-l="Contact"><span className="ev-contact">{g.phone && <span>{g.phone}</span>}{g.email && <small>{g.email}</small>}{!g.phone && !g.email && <small>None</small>}</span></td>
                   <td data-l="Door code"><span className="mono">{g.code}</span></td>
                   <td data-l="Pass"><PassState g={g} /></td>
-                  <td data-l="Checked in">{g.checked_in_at ? <span className="ev-tick is-on"><i><Check size={16} strokeWidth={3} /></i><span>{timeOf(g.checked_in_at)}{g.checked_in_by && <small>by {g.checked_in_by}</small>}</span></span> : g.removed_at ? "" : <button className="ev-tick" aria-label={`Check in ${g.name}`} onClick={() => checkIn(g)}><i><Check size={16} strokeWidth={3} /></i>Check in</button>}</td>
+                  <td data-l="Checked in"><Tick g={g} ev={ev} onTick={(on) => tick(g, on)} /></td>
                 </tr>))}</tbody>
             </table></div>
           )}
@@ -151,7 +180,7 @@ function List({ ev }: { ev: Ev }) {
       )}
       {params.get("add") && guests && <AddGuest ev={ev} guests={guests} onClose={() => show(null)} onAdded={(id) => { refresh(); show(id); }} />}
       {importing && <Import ev={ev} onClose={() => setImporting(false)} onDone={(n) => { setImporting(false); toast(`${n} guests imported`); refresh(); }} />}
-      {open && <Panel key={open.id} g={open} ev={ev} mail={me!.mail} admin={admin} onClose={() => show(null)} onChange={(g) => { put(g); reload(); }} reload={refresh} onCheckIn={() => checkIn(open)} />}
+      {open && <Panel key={open.id} g={open} ev={ev} mail={me!.mail} admin={admin} onClose={() => show(null)} onChange={(g) => { put(g); reload(); }} reload={refresh} onTick={(on) => tick(open, on)} />}
     </>
   );
 }
@@ -214,6 +243,7 @@ function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; o
         <Field label="Notes (optional)"><input maxLength={1000} autoComplete="off" value={f.notes} onChange={set("notes")} /></Field>
         {f.email && me!.mail ? <label className="checkbox"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> Email the pass now</label>
           : <p className="muted small">{f.email ? "Pass emails are off, so send it from their row." : "No email? You can still download their pass or send it on WhatsApp."}</p>}
+        <p className="muted small">Saved as added by <b>{me!.user!.name}</b>.</p>
         <ErrorBox text={error && full ? `${error} Press the button again to add them anyway.` : error} />
         <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Adding…" : full ? "Add anyway" : "Add guest"}</button></div>
       </form>
@@ -265,8 +295,8 @@ function Import({ ev, onClose, onDone }: { ev: Ev; onClose: () => void; onDone: 
   );
 }
 
-function Panel({ g, ev, mail, admin, onClose, onChange, reload, onCheckIn }: {
-  g: Guest; ev: Ev; mail: boolean; admin: boolean; onClose: () => void; onChange: (g: Guest) => void; reload: () => void; onCheckIn: () => void;
+function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
+  g: Guest; ev: Ev; mail: boolean; admin: boolean; onClose: () => void; onChange: (g: Guest) => void; reload: () => void; onTick: (on: boolean) => void;
 }) {
   const toast = useToast();
   const [pic, setPic] = useState<{ url: string; file: File } | null>(null);
@@ -297,9 +327,9 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onCheckIn }: {
     <Modal side title={g.name} sub={`No. ${num(g.number)} · ${{ added: "Added", import: "Imported", walkin: "Walk in" }[g.source]} ${dayOf(g.created_at)}${g.added_by ? ` by ${g.added_by}` : ""}`} onClose={onClose}>
       {g.checked_in_at ? (
         <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
-          {!off && <button className="btn btn-plain btn-xs" disabled={busy === "undo"} onClick={() => run("undo", async () => { await api("POST", `/guests/${g.id}/undo-checkin`, {}); reload(); }, "Check in undone")}>Undo check in</button>}</div>
+          {!off && <button className="btn btn-plain btn-xs" onClick={() => onTick(false)}>Undo check in</button>}</div>
       ) : <p className="muted">{g.removed_at ? "Removed. This pass no longer works." : "Not checked in"}</p>}
-      {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={onCheckIn}>Check in now</button>}
+      {!off && !g.checked_in_at && <><button className="btn btn-accent btn-block" disabled={doorDay(ev) !== "open"} onClick={() => onTick(true)}>Check in now</button>{doorSay(ev) && <p className="muted small">{doorSay(ev)}</p>}</>}
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}

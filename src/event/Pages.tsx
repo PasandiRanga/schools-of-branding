@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, Copy, Download, MapPin, Pencil, ScanLine, UserPlus } from "lucide-react";
+import { CalendarDays, Copy, Download, MapPin, Pencil, UserPlus } from "lucide-react";
 import { mapEmbed, mapLink } from "../../server/maps";
 import { downloadCsv } from "../lib/csv";
 import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment, type Role, type User } from "./api";
 import { Bar, ErrorBox, Field, Password, Stat, useSession, useToast } from "./ui";
-import { useEvent, useEvents } from "./Shell";
+import { ScanButton, useEvent, useEvents } from "./Shell";
 
 export const EventState = ({ e }: { e: Ev }) => {
   const [t, c] = e.status === "cancelled" ? ["Cancelled", "is-bad"] : e.status === "draft" ? ["Draft", ""] : isOver(e) ? ["Ended", ""] : ["Live", "is-good"];
@@ -71,7 +71,7 @@ export function CommandCenter() {
           {placeOf(ev) && <p><MapPin size={17} /> <span>{placeOf(ev)}{mapLink(ev) && <> <a href={mapLink(ev)!} target="_blank" rel="noreferrer">Open in Google Maps</a></>}</span></p>}
           <div className="row">
             <Link to={`/admin/e/${ev.id}/guests?add=1`} className="btn btn-primary btn-sm"><UserPlus size={17} /> Add guest</Link>
-            <Link to={`/admin/e/${ev.id}/scan`} className="btn btn-accent btn-sm"><ScanLine size={17} /> Launch scanner</Link>
+            <ScanButton ev={ev} />
             <Link to={`/admin/e/${ev.id}/edit`} className="btn btn-plain btn-sm"><Pencil size={16} /> Edit event</Link>
           </div>
         </div>

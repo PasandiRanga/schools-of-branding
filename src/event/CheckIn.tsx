@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { Megaphone, ScanLine } from "lucide-react";
-import { api, dayOf, lkr, due, num, timeOf, type Ev, type Guest } from "./api";
+import { Megaphone } from "lucide-react";
+import { api, dayOf, doorSay, lkr, due, num, timeOf, type Ev, type Guest } from "./api";
 import { Bar, ErrorBox, Field, Modal, Stat, useSession, useToast } from "./ui";
-import { useEvent } from "./Shell";
+import { ScanButton, useEvent } from "./Shell";
 import { LinkBox } from "./Pages";
 
 export default function CheckIn() {
@@ -27,8 +26,9 @@ function Page({ ev }: { ev: Ev }) {
     <>
       <div className="ev-head"><div><h1>Check in</h1><p>{ev.title}</p></div>
         <div className="row">{me!.user!.role === "admin" && <button className="btn btn-plain btn-sm" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>}
-          <Link className="btn btn-accent btn-sm" to={`/admin/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link></div></div>
+          <ScanButton ev={ev} /></div></div>
       <ErrorBox text={error} />
+      {ev.status !== "cancelled" && doorSay(ev) && <div className="alert alert-info">{doorSay(ev)}</div>}
       <div className="ev-door">
         <div className="ev-stats">
           <div className="ev-stat ev-stat--big"><span>Checked in</span><b>{inside.length}<i> / {guests.length}</i></b><Bar value={inside.length} max={guests.length} /><small>{pct}% · {guests.length - inside.length} remaining</small></div>

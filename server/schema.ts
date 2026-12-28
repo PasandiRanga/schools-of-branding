@@ -145,4 +145,9 @@ export const MIGRATIONS: string[][] = [
     `update guests set added_by = checked_in_by, added_by_name = checked_in_by_name
        where source = 'walkin' and checked_in_at = created_at and added_by is null and added_by_name is null`,
   ],
+  [
+    // A payment entered while adding a guest was saved at the very same moment, by the person who added them.
+    `update guests g set added_by = u.id, added_by_name = u.name from payments p join users u on u.id = p.taken_by
+       where p.guest_id = g.id and p.at = g.created_at and g.added_by is null and g.added_by_name is null`,
+  ],
 ];
