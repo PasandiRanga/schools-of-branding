@@ -291,11 +291,11 @@ on("PUT", "/events/:id", "admin", async (c) => {
   if (old.image_id && old.image_id !== v[13]) await q(`delete from images where id = $1`, [old.image_id]);
   return { id: c.p[0] };
 });
-on("DELETE", "/events/:id", "admin", async (c) => {
+/** `guests: true` means the admin was told that the guest list and payments go too, and confirmed it. */
+on("POST", "/events/:id/delete", "admin", async (c) => {
   const e = await eventFor(c, c.p[0]);
-  if (await one(`select 1 from guests where event_id = $1 limit 1`, [e.id]))
-    throw new HttpError(409, "This event has guests, so it can't be deleted. Cancel it instead.");
-  await q(`delete from events where id = $1`, [e.id]);
+  const gone = await one(`delete from events where id = $1 and ($2 or not exists (select 1 from guests where event_id = $1)) returning id`, [e.id, c.body.guests === true]);
+  if (!gone) throw new HttpError(409, "This event has a guest list, which would be deleted too. Confirm it to go on.");
   if (e.image_id) await q(`delete from images where id = $1`, [e.image_id]);
   return { ok: true };
 });
@@ -549,13 +549,34 @@ on("GET", "/public/home", "open", async () => {
   // Vercel keeps the answer for a minute, so a busy day doesn't mean a database query per visitor.
   return new Response(JSON.stringify({ programmes, next, past }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=0, s-maxage=60" } });
 });
+const passFor = (code: string) => one(
+  `select g.name, g.number, g.code, e.title, e.starts_at, e.ends_at, e.location, e.map_url, e.online, e.status, g.removed_at
+   from guests g join events e on e.id = g.event_id where g.code = $1`, [code.toUpperCase()]);
 on("GET", "/public/pass/:t", "open", async (c) => {
   await limit(`pass:${c.ip}`, 120);
-  const g = await one(
-    `select g.name, g.number, g.code, e.title, e.starts_at, e.ends_at, e.location, e.map_url, e.online, e.status, g.removed_at
-     from guests g join events e on e.id = g.event_id where g.code = $1`, [c.p[0].toUpperCase()]);
+  const g = await passFor(c.p[0]);
   if (!g) throw new HttpError(404, "Pass not found.");
   return { ...g, valid: !g.removed_at && g.status !== "cancelled", removed_at: undefined, status: undefined };
+});
+// WhatsApp and other chat apps are sent here for /pass/CODE (see vercel.json), to show a picture under the link.
+// The drawing code is loaded only when it is needed, so a problem in it can never stop the rest of the site.
+const previewFor = async (c: Ctx) => {
+  await limit(`preview:${c.ip}`, 600);
+  const g = await passFor(c.p[0]);
+  // The meeting link of an online event is kept out of the picture.
+  return g && !g.removed_at && g.status !== "cancelled" ? { ...g, location: g.online ? null : g.location } as Row : null;
+};
+on("GET", "/public/preview/:t", "open", async (c) => {
+  const [{ previewPage }, g] = await Promise.all([import("./preview.js"), previewFor(c)]);
+  return new Response(previewPage(c.origin, c.p[0].toUpperCase(), g),
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+});
+on("GET", "/public/preview/:t/image", "open", async (c) => {
+  const g = await previewFor(c);
+  if (!g) throw new HttpError(404, "Pass not found.");
+  const { previewPng } = await import("./preview.js");
+  return new Response(new Uint8Array(await previewPng(g)),
+    { headers: { "content-type": "image/png", "cache-control": "public, max-age=0, s-maxage=300", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" } });
 });
 on("POST", "/public/message", "open", async (c) => {
   await limit(`msg:${c.ip}`, 6);

@@ -99,6 +99,7 @@ export function waNumber(phone: string) {
   return d.startsWith("0") ? `94${d.slice(1)}` : d.length === 9 ? `94${d}` : d;
 }
 export const passText = (g: PassInfo, e: PassEvent) =>
-  [`Hi ${g.name}, you're on the guest list for ${e.title}.`, whenOf(e), placeOf(e), mapLink(e) ? `Directions: ${mapLink(e)}` : "", "",
-    `Your entry pass: ${window.location.origin}/pass/${g.code}`, `Door code: ${g.code}`, `Register number: ${num(g.number)}`, "", "Schools of Branding"]
+  [`Hi ${g.name}, you're on the guest list for ${e.title}.`, whenOf(e), placeOf(e), "",
+    // The pass link comes before the map, because WhatsApp shows a picture of the first link only.
+    `Your entry pass: ${window.location.origin}/pass/${g.code}`, `Door code: ${g.code}`, `Register number: ${num(g.number)}`, "", mapLink(e) ? `Directions: ${mapLink(e)}` : "", "", "Schools of Branding"]
     .filter((l, i, a) => l || a[i - 1]).join("\n");

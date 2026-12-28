@@ -1,6 +1,12 @@
 {
   "regions": ["sin1"],
+  "functions": { "api/index.ts": { "includeFiles": "server/preview/**" } },
   "rewrites": [
+    {
+      "source": "/pass/:code",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot).*" }],
+      "destination": "/api?path=public/preview/:code"
+    },
     { "source": "/api/:path*", "destination": "/api?path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]

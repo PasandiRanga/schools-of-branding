@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Copy, Download, MapPin, Pencil, UserPlus } from "lucide-react";
 import { mapEmbed, mapLink } from "../../server/maps";
 import { downloadCsv } from "../lib/csv";
@@ -16,21 +16,26 @@ export function MyEvents() {
   const { events, error } = useEvents();
   const role = useSession().me!.user!.role;
   const admin = role === "admin";
-  const [tab, setTab] = useState<"next" | "past">("next");
+  // Kept in the address bar, so going back from an event returns to the same tab.
+  const [params, setParams] = useSearchParams();
+  const at = params.get("tab"), tab = at === "past" || at === "cancelled" ? at : "next";
+  const setTab = (t: typeof tab) => setParams(t === "next" ? {} : { tab: t }, { replace: true });
   if (!events) return <p className="muted">{error ?? "Loading…"}</p>;
-  const past = events.filter(isOver);
-  const next = events.filter((e) => !isOver(e)).sort((a, b) => (a.starts_at ?? "9").localeCompare(b.starts_at ?? "9"));
-  const list = tab === "next" ? next : past;
+  const cancelled = events.filter((e) => e.status === "cancelled");
+  const past = events.filter((e) => e.status !== "cancelled" && isOver(e));
+  const next = events.filter((e) => e.status !== "cancelled" && !isOver(e)).sort((a, b) => (a.starts_at ?? "9").localeCompare(b.starts_at ?? "9"));
+  const list = { next, past, cancelled }[tab];
   return (
     <>
       <div className="ev-head"><div><h1>My events</h1><p>{admin ? "Pick an event to manage its guests and door." : role === "staff" ? "Pick an event to open its scanner." : "Pick an event to add guests or check them in."}</p></div></div>
       <div className="ev-tabs">
         <button className={tab === "next" ? "is-on" : ""} onClick={() => setTab("next")}>Upcoming <em>{next.length}</em></button>
         <button className={tab === "past" ? "is-on" : ""} onClick={() => setTab("past")}>Past <em>{past.length}</em></button>
+        <button className={tab === "cancelled" ? "is-on" : ""} onClick={() => setTab("cancelled")}>Cancelled <em>{cancelled.length}</em></button>
       </div>
       {!list.length ? (
-        <div className="ev-empty"><CalendarDays /><b>{tab === "next" ? "No events yet" : "No past events"}</b>
-          {admin && tab === "next" && <><p>Create your first event, then add the people who call you.</p><Link className="btn btn-primary btn-sm" to="/admin/new">New event</Link></>}
+        <div className="ev-empty"><CalendarDays /><b>{{ next: "No upcoming events", past: "No past events", cancelled: "No cancelled events" }[tab]}</b>
+          {admin && tab === "next" && <><p>Create an event, then add the people who call you.</p><Link className="btn btn-primary btn-sm" to="/admin/new">New event</Link></>}
           {admin && tab === "past" && <><p>Add events you have already held. They appear under "Past events" on the home page.</p><Link className="btn btn-primary btn-sm" to="/admin/new">Add a past event</Link></>}</div>
       ) : (
         <div className="ev-cards">
