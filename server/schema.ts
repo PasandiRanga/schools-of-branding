@@ -174,4 +174,26 @@ export const MIGRATIONS: string[][] = [
        add column if not exists from_email text`,
     `create unique index if not exists message_replies_mail_idx on message_replies (message_id, mail_id)`,
   ],
+  [
+    // People the team calls before an event. Once someone is on the guest list too, their name, contacts and remark are kept only
+    // on the guest (see CALL in app.ts), so the two lists can never say different things.
+    `create table calls (
+      id uuid primary key default gen_random_uuid(),
+      event_id uuid not null references events (id) on delete cascade,
+      guest_id uuid unique references guests (id) on delete set null,
+      name text not null, phone text, email text, remark text,
+      interest text check (interest in ('yes', 'no')),
+      in_group boolean not null default false,
+      last_call date,
+      added_by uuid references users (id) on delete set null,
+      added_by_name text not null,
+      created_at timestamptz not null default now()
+    )`,
+    `create index calls_event_idx on calls (event_id)`,
+  ],
+  [
+    // Each event can have its own call list fields (see callfields.ts). Empty means the usual ones.
+    `alter table events add column if not exists call_fields jsonb`,
+    `alter table calls add column if not exists extra jsonb not null default '{}'`,
+  ],
 ];

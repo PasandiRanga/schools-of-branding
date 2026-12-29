@@ -6,6 +6,7 @@ import { api, ApiError, dayOf, doorDay, doorSay, due, lkr, METHODS, num, payStat
 import { download, passFile, passText, toBase64, waNumber } from "./pass";
 import { Bar, ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
+import { CallNotes } from "./Calls";
 import { readList, type ImportRow } from "./importList";
 
 export async function emailPass(g: Guest, e: Ev) {
@@ -366,16 +367,20 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
         {edit ? <EditGuest g={g} admin={admin} onCancel={() => setEdit(false)} onSaved={(x) => { onChange(x); setEdit(false); toast("Guest updated"); }} /> : <dl className="ev-dl">
           <dt>Phone</dt><dd>{g.phone ? <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a> : "None"}</dd><dt>Email</dt><dd>{g.email ?? "None"}</dd>{g.notes && <><dt>Notes</dt><dd className="ev-pre">{g.notes}</dd></>}</dl>}
       </section>
+      {g.call && <CallNotes call={g.call} ev={ev} />}
       {admin && (g.removed_at ? <button className="btn btn-plain btn-block btn-sm" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
         : <button className="ev-remove" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }
 function EditGuest({ g, admin, onSaved, onCancel }: { g: Guest; admin: boolean; onSaved: (g: Guest) => void; onCancel: () => void }) {
+  const [first] = useState(g);
   const [error, setError] = useState<string | null>(null);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    try { onSaved(await api<Guest>("PUT", `/guests/${g.id}`, Object.fromEntries(new FormData(e.currentTarget)))); } catch (x) { setError((x as Error).message); }
+    // Only what was changed, so a newer edit from the call list or a teammate isn't undone.
+    const changed = [...new FormData(e.currentTarget)].filter(([k, v]) => String(v) !== String(first[k as keyof Guest] ?? ""));
+    try { onSaved(await api<Guest>("PUT", `/guests/${g.id}`, Object.fromEntries(changed))); } catch (x) { setError((x as Error).message); }
   }
   return (
     <form onSubmit={save}>
@@ -383,7 +388,7 @@ function EditGuest({ g, admin, onSaved, onCancel }: { g: Guest; admin: boolean; 
       <Field label="Phone"><input name="phone" type="tel" maxLength={25} defaultValue={g.phone ?? ""} /></Field>
       <Field label="Email"><input name="email" type="email" maxLength={200} defaultValue={g.email ?? ""} /></Field>
       {admin && <Field label="Price (LKR)"><input name="price" type="number" min={0} step="0.01" defaultValue={g.price} /></Field>}
-      <Field label="Notes"><textarea name="notes" rows={2} maxLength={1000} defaultValue={g.notes ?? ""} /></Field>
+      <Field label="Notes"><textarea name="notes" rows={2} maxLength={2000} defaultValue={g.notes ?? ""} /></Field>
       <ErrorBox text={error} />
       <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm">Save</button></div>
     </form>

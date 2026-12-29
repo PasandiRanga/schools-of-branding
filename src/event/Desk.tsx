@@ -9,6 +9,7 @@ import { ProgrammeForm, Programmes } from "./Programmes";
 import EventForm from "./EventForm";
 import Guests from "./Guests";
 import CheckIn from "./CheckIn";
+import Calls from "./Calls";
 import ScannerPage from "./Scanner";
 import PublicPass from "./PublicPass";
 import "./event.css";
@@ -23,6 +24,7 @@ const pages = (
       <Route element={<TeamOnly />}>
         <Route path="e/:id/guests" element={<Guests />} />
         <Route path="e/:id/check-in" element={<CheckIn />} />
+        <Route path="e/:id/calls" element={<Calls />} />
       </Route>
       <Route element={<AdminOnly />}>
         <Route path="new" element={<EventForm />} />

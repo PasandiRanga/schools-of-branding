@@ -1,3 +1,4 @@
+import type { CallField } from "../../server/callfields";
 export { doorDay, doorSay } from "../../server/day";
 
 /** "member" looks after guests on every event, "staff" is door staff on their own events. The owner is the one main admin. */
@@ -8,7 +9,9 @@ export type Ev = {
   id: string; title: string; status: "draft" | "live" | "cancelled"; starts_at: string | null; ends_at: string | null;
   programme_id: string | null; online: boolean; location: string | null; description: string | null; agenda: string | null;
   pass_note: string | null; age_limit: number | null; price: number; capacity: number | null; image_id: string | null; map_url: string | null;
-  guests?: number; checked_in?: number;
+  guests?: number; checked_in?: number; calls?: number;
+  /** The call list format. Empty means the usual fields. */
+  call_fields?: CallField[] | null;
 };
 /** What anyone can see on the home page. */
 export type PublicEvent = Pick<Ev, "id" | "title" | "starts_at" | "ends_at" | "programme_id" | "online" | "location" | "map_url" | "description" | "agenda" | "age_limit" | "price" | "image_id"> & { full: boolean; programme: string | null };
@@ -29,6 +32,15 @@ export type Guest = DoorGuest & {
   pass_status: "none" | "sent" | "failed"; pass_sent_at: string | null; created_at: string;
   /** Names of the people who registered them and checked them in. Empty for older guests. */
   added_by: string | null; checked_in_by: string | null;
+  /** Set when they came from the call list. */
+  call: Pick<Call, "id" | "interest" | "in_group" | "last_call" | "extra"> | null;
+};
+/** Someone to call before an event. Name, phone, email and remark are the guest's own once they are on the guest list. */
+export type Call = {
+  id: string; guest_id: string | null; guest_number: number | null; guest_removed: boolean; name: string; phone: string | null; email: string | null;
+  interest: "yes" | "no" | null; remark: string | null; last_call: string | null; in_group: boolean; added_by: string; created_at: string;
+  /** Answers to the fields an admin added to this event, by field id. */
+  extra: Record<string, string | null>;
 };
 export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
 export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;

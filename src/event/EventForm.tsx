@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Check, Clock, FileText, ImagePlus, BookOpen, MapPin, Plus, Ticket, Users } from "lucide-react";
+import { fieldsOf } from "../../server/callfields";
 import { isMapUrl, mapEmbed, mapLink } from "../../server/maps";
 import { shrinkImage } from "../lib/image";
 import { fromLocalInput, toLocalInput } from "../lib/format";
@@ -8,6 +9,7 @@ import { api, ApiError, imageUrl, isOver, lkr, type Ev, type Payment, type Progr
 import { toBase64 } from "./pass";
 import { ErrorBox, Field, Modal, useToast } from "./ui";
 import { useEvents } from "./Shell";
+import CallFields from "./CallFields";
 
 const EXTRAS = [["agenda", "Agenda"], ["pass_note", "Pass email note"], ["age_limit", "Age limit"]] as const;
 type F = { title: string; day: string; from: string; to: string; endDay: string; programme_id: string; online: boolean; location: string; description: string;
@@ -35,6 +37,14 @@ function Form({ ev }: { ev: Ev | null }) {
       description: ev.description ?? "", agenda: ev.agenda ?? "", pass_note: ev.pass_note ?? "", age_limit: ev.age_limit ? String(ev.age_limit) : "",
       price: ev.price ? String(ev.price) : "", capacity: ev.capacity ? String(ev.capacity) : "", image_id: ev.image_id, map_url: ev.map_url ?? "" };
   });
+  const [first] = useState(() => fieldsOf(ev ?? {}));
+  const [fields, setFields] = useState(first);
+  // "Edit fields" on the call list opens this page at the right place.
+  useEffect(() => {
+    if (window.location.hash !== "#call-fields") return;
+    const t = setTimeout(() => document.getElementById("call-fields")?.scrollIntoView({ block: "start", behavior: "instant" }), 150);
+    return () => clearTimeout(t);
+  }, []);
   const [open, setOpen] = useState<string[]>(EXTRAS.map(([k]) => k as string).filter((k) => f[k as keyof F]));
   const [preview, setPreview] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,10 +113,11 @@ function Form({ ev }: { ev: Ev | null }) {
       }
       const r = await api<{ id: string }>(ev ? "PUT" : "POST", ev ? `/events/${ev.id}` : "/events", {
         ...f, status, image_id, ...when,
+        call_fields: fields === first ? undefined : fields, // not sent when untouched, so it can't undo a change by another admin
       });
       await reload();
       toast(status === "live" ? (ev?.status === "live" ? "Changes saved" : over ? "Added to past events" : "Event published") : status === "cancelled" ? "Event cancelled" : "Draft saved");
-      navigate(status === "cancelled" ? "/admin?tab=cancelled" : `/admin/e/${r.id}`);
+      navigate(status === "cancelled" ? "/admin?tab=cancelled" : `/admin/e/${r.id}${window.location.hash === "#call-fields" ? "/calls" : ""}`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -172,6 +183,8 @@ function Form({ ev }: { ev: Ev | null }) {
           <Row Icon={Users} label="Capacity" note={over ? "Not needed for a past event." : "How many guests can come. Needed to publish."}>
             <input id="f-capacity" type="number" min={1} inputMode="numeric" aria-label="Capacity" placeholder="e.g. 40" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} />
           </Row>
+          <h2>Call list</h2>
+          <CallFields value={fields} saved={ev ? first : []} onChange={setFields} />
           <h2>More options</h2>
           <div className="row">
             {EXTRAS.filter(([k]) => !open.includes(k)).map(([k, label]) => (
@@ -211,7 +224,7 @@ function DeleteEvent({ ev, onClose }: { ev: Ev; onClose: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { reload } = useEvents();
-  const [list, setList] = useState(Boolean(ev.guests)); // it has a guest list, so ask for the word too
+  const [list, setList] = useState(Boolean(ev.guests || ev.calls)); // it has people on its lists, so ask for the word too
   const [paid, setPaid] = useState(0);
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
@@ -234,7 +247,7 @@ function DeleteEvent({ ev, onClose }: { ev: Ev; onClose: () => void }) {
   return (
     <Modal title="Delete this event?" sub={ev.title} onClose={onClose}>
       <form className="ev-delete" onSubmit={(e) => { e.preventDefault(); remove(); }}>
-        <p>{list ? <>This also deletes its guest list{ev.guests ? <> of <b>{ev.guests} {ev.guests === 1 ? "guest" : "guests"}</b></> : null}{paid > 0 && <> and payment records of <b>{lkr(paid)}</b></>}. Their passes stop working.</> : "It disappears from your events and the website."} This can't be undone.</p>
+        <p>{list ? <>This also deletes its guest list{ev.guests ? <> of <b>{ev.guests} {ev.guests === 1 ? "guest" : "guests"}</b></> : null}{paid > 0 && <> and payment records of <b>{lkr(paid)}</b></>}{ev.calls ? <> and its call list of <b>{ev.calls} {ev.calls === 1 ? "person" : "people"}</b></> : null}. Any passes stop working.</> : "It disappears from your events and the website."} This can't be undone.</p>
         {list && ev.status !== "cancelled" && <p className="muted">To keep the records, cancel the event instead.</p>}
         {list && <Field label="Type DELETE to confirm"><input autoComplete="off" autoCapitalize="characters" spellCheck={false} value={word} onChange={(e) => setWord(e.target.value)} /></Field>}
         <ErrorBox text={error} />
