@@ -47,7 +47,8 @@ export type Call = {
 export type CallFile = { id: string; name: string; type: string };
 /** Opens only for people who are logged in and may see the call list. */
 export const fileUrl = (f: CallFile) => `/api/call-files/${f.id}`;
-export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
+export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number; guest_id?: string; phone?: string | null; removed_at?: string | null;
+  refunded_at: string | null; refunded_by_name: string | null };
 export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;
 export type Method = keyof typeof METHODS;
 

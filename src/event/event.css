@@ -330,6 +330,7 @@ input:focus ~ .ev-now { display: none; }
 .ev-bar i { display: block; height: 100%; background: var(--blue); border-radius: inherit; transition: width .4s var(--ease); }
 .ev-owe { display: grid; grid-template-columns: 1fr auto; gap: .4rem 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .ev-owe .ev-bar { grid-column: 1 / -1; }
+.ev-owe--act { grid-template-columns: 1fr auto auto; align-items: center; }
 .ev-owe a, .ev-panel p a { color: var(--blue); }
 .ev-door { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; align-items: start; }
 .ev-door > .ev-stats { grid-column: 1 / -1; margin: 0; }
@@ -381,7 +382,9 @@ input:focus ~ .ev-now { display: none; }
 .ev-switch input:focus-visible + i { outline: 3px solid var(--blue-300); outline-offset: 2px; }
 .ev-new__form .alert { margin: 0; }
 .ev-new__go { width: 100%; margin-top: .8rem; }
-.ev-new__more { justify-content: center; margin-top: .6rem; }
+.ev-new__more { gap: .8rem; justify-content: center; margin-top: 1rem; }
+/* two of these together are as wide as the Save button above */
+.ev-new__more .btn { flex: 0 1 calc(50% - .4rem); min-width: 0; }
 .ev-new__steps ol { list-style: none; padding: 0; margin: .5rem 0 1.4rem; }
 .ev-new__steps button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 38px; padding: 0; font-size: var(--text-md); text-align: left; color: var(--ink-soft); background: none; border: 0; }
 .ev-new__steps i { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border: 2px solid var(--line-strong); border-radius: 50%; }

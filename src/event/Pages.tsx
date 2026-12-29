@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Copy, Download, MapPin, Pencil, RefreshCw, Reply as ReplyIcon, UserPlus } from "lucide-react";
 import { mapEmbed, mapLink } from "../../server/maps";
@@ -103,36 +103,65 @@ export function CommandCenter() {
 
 export function Payments() {
   const ev = useEvent();
-  const [list, setList] = useState<Payment[] | null>(null);
+  const [params, setParams] = useSearchParams();
+  const gone = params.get("tab") === "removed";
+  const [all, setAll] = useState<Payment[] | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const id = ev?.id;
-  useEffect(() => {
-    if (!id) return;
-    setList(null);
+  const load = useCallback(() =>
     Promise.all([api<Payment[]>("GET", `/events/${id}/payments`), api<Guest[]>("GET", `/events/${id}/guests`)])
-      .then(([p, g]) => { setList(p); setGuests(g.filter((x) => !x.removed_at)); }, (e) => setError(e.message));
-  }, [id]);
-  if (!ev || !list) return <p className="muted">{error ?? "Loading…"}</p>;
+      .then(([p, g]) => { setAll(p); setGuests(g.filter((x) => !x.removed_at)); }, (e) => setError(e.message)), [id]);
+  useEffect(() => { if (id) { setAll(null); load(); } }, [id, load]);
+  if (!ev || !all) return <p className="muted">{error ?? "Loading…"}</p>;
+  const save = async (done: string, method: string, path: string) => {
+    setBusy(true);
+    try { await api(method, path, {}); toast(done); } catch (e) { toast((e as Error).message, true); }
+    await load();
+    setBusy(false);
+  };
+  // A refunded payment stays under Not coming, even if the guest is put back later and pays again.
+  const coming = all.filter((p) => !p.removed_at && !p.refunded_at);
+  const removed = all.filter((p) => p.removed_at || p.refunded_at).sort((a, b) => (b.removed_at ?? "").localeCompare(a.removed_at ?? ""));
+  // One line for each person, however many times they paid.
+  const refunds = [...removed.filter((p) => !p.refunded_at).reduce((m, p) => m.set(p.guest_id!, { ...p, amount: (m.get(p.guest_id!)?.amount ?? 0) + p.amount }), new Map<string, Payment>()).values()];
+  const toRefund = refunds.reduce((n, p) => n + p.amount, 0);
+  const guestsNote = (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`;
+  const list = gone ? removed : coming;
+  const people = new Set(removed.map((p) => p.guest_id)).size;
   const total = list.reduce((n, p) => n + p.amount, 0);
   const owe = guests.filter((g) => due(g) > 0);
   return (
     <>
       <div className="ev-head"><div><h1>Payments</h1><p>{ev.title}</p></div>
-        <button className="btn btn-md btn-soft" disabled={!list.length} onClick={() => downloadCsv("payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by"],
-          ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by])])}><Download size={16} /> Export</button></div>
-      <div className="ev-stats">
-        <Stat label="Collected" value={lkr(total)} />
-        <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={`${owe.length} ${owe.length === 1 ? "guest" : "guests"}`} />
-        {(Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => [m, list.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0)] as const).filter(([, n]) => n > 0)
-          .map(([m, n]) => <Stat key={m} label={METHODS[m]} value={lkr(n)} />)}
+        <button className="btn btn-md btn-soft" disabled={!list.length} onClick={() => downloadCsv(gone ? "payments not coming.csv" : "payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by", ...(gone ? ["Phone", "Removed on", "Refunded on", "Refunded by"] : [])],
+          ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by, ...(gone ? [p.phone, p.removed_at ? dayOf(p.removed_at) : "Back on the list", p.refunded_at ? dayOf(p.refunded_at) : "", p.refunded_by_name] : [])])])}><Download size={16} /> Export</button></div>
+      <div className="ev-tabs">
+        <button className={gone ? "" : "is-on"} onClick={() => setParams({}, { replace: true })}>Payments <em>{coming.length}</em></button>
+        <button className={gone ? "is-on" : ""} onClick={() => setParams({ tab: "removed" }, { replace: true })}>Not coming <em>{people}</em></button>
       </div>
-      {!list.length ? <div className="ev-empty"><b>No payments yet</b><p>Payments you record on a guest show here.</p></div> : (
-        <div className="ev-table"><table><thead><tr><th>Guest</th><th>Amount</th><th>Paid by</th><th>When</th><th>Taken by</th></tr></thead>
-          <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><span><b>{p.guest}</b> <span className="muted">{num(p.number!)}</span></span></td><td data-l="Amount">{lkr(p.amount)}</td>
-            <td data-l="Paid by">{METHODS[p.method]}</td><td data-l="When">{dayOf(p.at)}, {timeOf(p.at)}</td><td data-l="Taken by">{p.taken_by ?? "Removed account"}</td></tr>)}</tbody></table></div>
+      {gone && removed.length > 0 && <p className="muted" style={{ marginBottom: "1rem" }}>These people paid and were then taken off the guest list. Their money is not in the totals under Payments.</p>}
+      {(!gone || removed.length > 0) && <div className="ev-stats">
+        {gone ? <><Stat label="To refund" value={lkr(toRefund)} note={guestsNote(refunds.length)} /><Stat label="Refunded" value={lkr(total - toRefund)} /></> : <>
+          <Stat label="Collected" value={lkr(total)} />
+          <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={guestsNote(owe.length)} />
+          <Stat label="To refund" value={lkr(toRefund)} note={guestsNote(refunds.length)} /></>}
+        {!gone && (Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => [m, list.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0)] as const).filter(([, n]) => n > 0)
+          .map(([m, n]) => <Stat key={m} label={METHODS[m]} value={lkr(n)} />)}
+      </div>}
+      {!list.length ? <div className="ev-empty"><b>{gone ? "Nobody here" : "No payments yet"}</b><p>{gone ? "Guests who paid and were then removed show here." : "Payments you record on a guest show here."}</p></div> : (
+        <div className="ev-table"><table><thead><tr><th>Guest</th><th>Amount</th><th>Paid by</th><th>When</th><th>Taken by</th>{gone && <><th>Removed on</th><th>Refund</th></>}</tr></thead>
+          <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><span>{gone ? <Link className="linklike" to={`/admin/e/${ev.id}/guests?g=${p.guest_id}`}>{p.guest}</Link> : <b>{p.guest}</b>} <span className="muted">{num(p.number!)}</span></span></td><td data-l="Amount">{lkr(p.amount)}</td>
+            <td data-l="Paid by">{METHODS[p.method]}</td><td data-l="When">{dayOf(p.at)}, {timeOf(p.at)}</td><td data-l="Taken by">{p.taken_by ?? "Removed account"}</td>
+            {gone && <><td data-l="Removed on">{p.removed_at ? dayOf(p.removed_at) : "Back on the list"}</td><td data-l="Refund">{!p.refunded_at ? <span className="ev-state is-part">To refund</span> : <span><span className="ev-state is-good">Refunded</span> {dayOf(p.refunded_at)}{p.refunded_by_name && ` by ${p.refunded_by_name}`}
+              {p.removed_at && <> <button className="linklike" disabled={busy} onClick={() => confirm(`Undo this refund of ${lkr(p.amount)}? It goes back to To refund.`) && save("Refund undone", "DELETE", `/payments/${p.id}/refund`)}>Undo</button></>}</span>}</td></>}</tr>)}</tbody></table></div>
       )}
-      {owe.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>Still to pay</h2>
+      {refunds.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>To refund</h2><p className="muted">They paid and were then removed. Return the money yourself, then mark it here.</p>
+        {refunds.map((p) => <div key={p.guest_id} className="ev-owe ev-owe--act"><span><Link className="linklike" to={`/admin/e/${ev.id}/guests?g=${p.guest_id}`}>{p.guest}</Link> {p.phone && <a href={`tel:${p.phone.replace(/[^+\d]/g, "")}`}>{p.phone}</a>}</span><b>{lkr(p.amount)}</b>
+          <button className="btn btn-sm btn-soft" disabled={busy} onClick={() => confirm(`Mark ${lkr(p.amount)} as refunded to ${p.guest}? This only records it. It doesn't send any money.`) && save("Marked as refunded", "POST", `/guests/${p.guest_id}/refund`)}>Mark refunded</button></div>)}</div>}
+      {!gone && owe.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>Still to pay</h2>
         {owe.map((g) => <div key={g.id} className="ev-owe"><span><b>{g.name}</b> {g.phone && <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a>}</span><b>{lkr(due(g))}</b><Bar value={g.paid} max={g.price} /></div>)}</div>}
     </>
   );
