@@ -108,9 +108,22 @@ export const sendAnnouncement = (g: Row, e: Row, subject: string, message: strin
   send(g.email, subject, branded(subject, `${para(`<strong>${esc(e.title)}</strong><br>${esc(whenText(e))}`)}${para(`Hi ${esc(g.name)},`)}${para(lines(message))}`),
     `Hi ${g.name},\n\n${message}\n\n${e.title}\nSchools of Branding`);
 
+export const inbox = () => process.env.CONTACT_EMAIL || "schoolsofbranding.info@gmail.com";
+export const imapHost = () => process.env.IMAP_HOST || "imap.gmail.com";
+const same = (a: string) => a.trim().toLowerCase().replace(/\+.*@/, "@").replace(/^[^@]+(?=@(gmail|googlemail)\.com$)/, (n) => n.replace(/\./g, ""));
+/** Answers can be read when they arrive in the same Gmail account that sends the emails, as that is the one we can open. */
+export const canReadReplies = () => mailReady() && same(inbox()) === same(process.env.SMTP_USER!) && (Boolean(process.env.IMAP_HOST) || same(inbox()).endsWith("@gmail.com"));
+/** Gmail delivers name+anything@gmail.com to name@gmail.com, so each conversation can have an address of its own. */
+export const replyAddress = (key: string) => (canReadReplies() ? inbox().trim().replace(/(\+[^@]*)?@/, `+m${key}@`) : inbox());
+/** An admin's answer to a contact form message. If the visitor writes back, it goes to the business inbox. */
+export const sendReply = (m: Row, reply: string) =>
+  send(m.email, "Reply from Schools of Branding", branded("Reply from Schools of Branding", `${para(lines(reply))}
+<div style="margin:26px 0 0;padding:0 0 0 14px;border-left:3px solid #ffcc00;font-size:14px;color:#46515d"><strong>Your message to us</strong><br>${lines(m.message)}</div>`),
+    `${reply}\n\nSchools of Branding\n\nYour message to us:\n${m.message}`, [], { name: "Schools of Branding", address: replyAddress(m.reply_key) });
+
 /** A contact form message, sent to the business inbox. Pressing Reply there answers the visitor. */
 export const sendContact = (m: { name: string; email: string; phone: string | null; message: string }) =>
-  send(process.env.CONTACT_EMAIL || "schoolsofbranding.info@gmail.com", `Website message from ${m.name}`,
+  send(inbox(), `Website message from ${m.name}`,
     branded("New message from the website", `${para(`<strong>${esc(m.name)}</strong><br><a href="mailto:${esc(m.email)}" style="${LINK}">${esc(m.email)}</a>${m.phone ? `<br>${esc(m.phone)}` : ""}`)}${para(lines(m.message))}${para(`Reply to this email to answer ${esc(m.name)}.`)}`),
     `${m.name}\n${m.email}${m.phone ? `\n${m.phone}` : ""}\n\n${m.message}`, [], { name: m.name, address: m.email });
 

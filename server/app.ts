@@ -5,7 +5,7 @@ import {
 } from "./auth.js";
 import { doorDay, doorSay } from "./day.js";
 import { isMapUrl } from "./maps.js";
-import { mailReady, sendAnnouncement, sendContact, sendLink, sendPass } from "./mail.js";
+import { canReadReplies, inbox, mailReady, sendAnnouncement, sendContact, sendLink, sendPass, sendReply } from "./mail.js";
 
 type Ctx = { req: Request; user: User; body: Row; p: string[]; ip: string; origin: string };
 type Result = Response | Row | Row[] | void;
@@ -589,7 +589,54 @@ on("POST", "/public/message", "open", async (c) => {
   if (mailReady()) await sendContact(m).catch((e) => console.error("Contact message saved, but not emailed:", e));
   return { ok: true };
 });
-on("GET", "/messages", "admin", async () => q(`select * from messages order by done, created_at desc limit 300`));
+on("GET", "/messages", "admin", async () => q(
+  `select m.id, m.name, m.email, m.phone, m.message, m.done, m.created_at, coalesce(r.list, '[]'::json) replies
+   from messages m left join lateral (select max(at) last, json_agg(json_build_object(
+       'id', id, 'body', body, 'by', sent_by_name, 'at', at, 'inbound', inbound, 'from', from_email) order by at) list
+     from message_replies where message_id = m.id) r on true
+   order by m.done, greatest(m.created_at, r.last) desc limit 300`));
+/** Brings in what customers wrote back. The page asks for this each time it is opened. */
+on("POST", "/messages/sync", "admin", async () => {
+  if (!canReadReplies()) return { ready: false, inbox: inbox(), added: 0 };
+  // Conversations go quiet, so only recent ones that we answered are looked up.
+  const open = await q(`select m.id, m.reply_key from messages m join message_replies r on r.message_id = m.id
+    group by m.id having max(r.at) > now() - interval '90 days' order by max(r.at) desc limit 40`);
+  if (!open.length) return { ready: true, added: 0 };
+  const known = await q(`select mail_id from message_replies where mail_id is not null and message_id = any($1::uuid[])`, [open.map((m) => m.id)]);
+  let found;
+  try {
+    const { fetchReplies } = await import("./inbox.js"); // loaded only here, so it can't slow down or stop anything else
+    found = await fetchReplies(open.map((m) => m.reply_key), new Set(known.map((k) => k.mail_id)));
+  } catch (e) {
+    console.error("inbox", e);
+    throw new HttpError(502, "Couldn't check Gmail for new replies.");
+  }
+  let added = 0;
+  for (const f of found) {
+    // A new answer puts the conversation back on the list of things to do.
+    const [row] = await q(`with r as (insert into message_replies (message_id, body, sent_by_name, at, inbound, mail_id, from_email)
+        select id, $2, $3, $4, true, $5, $6 from messages where reply_key = $1 on conflict (message_id, mail_id) do nothing returning message_id)
+      update messages set done = false where id in (select message_id from r) returning id`, [f.key, f.body, f.name, f.at, f.mailId, f.from]);
+    if (row) added++;
+  }
+  return { ready: true, added };
+});
+on("POST", "/messages/:id/reply", "admin", async (c) => {
+  const text = str(c.body.reply, 5000, "Reply");
+  if (!text) throw bad("Write a reply first.");
+  const m = await one(`select id, name, email, message, reply_key from messages where id = $1`, [c.p[0]]);
+  if (!m) throw new HttpError(404, "Message not found.");
+  try {
+    await sendReply(m, text);
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    console.error("reply", e);
+    throw new HttpError(502, `The email to ${m.email} couldn't be sent. Please try again.`);
+  }
+  await q(`with r as (insert into message_replies (message_id, body, sent_by, sent_by_name) values ($1, $2, $3, $4))
+           update messages set done = true where id = $1`, [m.id, text, c.user.id, c.user.name]);
+  return { ok: true };
+});
 on("POST", "/messages/:id/done", "admin", async (c) => {
   await q(`update messages set done = $2 where id = $1`, [c.p[0], Boolean(c.body.done)]);
   return { ok: true };
