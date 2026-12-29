@@ -1,14 +1,16 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Pencil, PhoneCall, Search, SlidersHorizontal, Upload, UserPlus } from "lucide-react";
-import { fieldsOf, type CallField } from "../../server/callfields";
-import { api, ApiError, dayOf, num, type Call, type Ev, type Guest } from "./api";
+import { fieldsOf, isFile, type CallField } from "../../server/callfields";
+import type { Ready } from "../lib/upload";
+import { api, ApiError, dayOf, fileUrl, num, type Call, type Ev, type Guest } from "./api";
 import { ErrorBox, Modal, useBase, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
 import { CallRow, columnsOf, NewRow, read, today, type Act } from "./CallGrid";
 import Export, { type Column } from "./Export";
 import ImportSheet, { sameAs } from "./ImportSheet";
 import type { Target } from "./importList";
+import { toBase64 } from "./pass";
 
 const TABS = [["all", "All"], ["todo", "Not called yet"], ["yes", "Interested"], ["no", "Not interested"], ["guest", "On guest list"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -16,7 +18,7 @@ const inTab = (k: Call, t: Tab) => t === "all" || (t === "todo" ? !k.last_call :
 const found = (k: Call, s: string) => {
   const t = s.trim().toLowerCase();
   const n = t.replace(/\D/g, "").replace(/^(0|94)/, "");
-  return `${k.name} ${k.email ?? ""} ${k.remark ?? ""} ${Object.values(k.extra).join(" ")}`.toLowerCase().includes(t) || (n.length > 3 && (k.phone ?? "").replace(/\D/g, "").includes(n));
+  return `${k.name} ${k.email ?? ""} ${k.remark ?? ""} ${Object.values(k.extra).join(" ")} ${Object.values(k.files).map((f) => f.name).join(" ")}`.toLowerCase().includes(t) || (n.length > 3 && (k.phone ?? "").replace(/\D/g, "").includes(n));
 };
 
 const has = (fields: CallField[], id: string) => fields.some((f) => f.id === id);
@@ -60,36 +62,39 @@ function List({ ev }: { ev: Ev }) {
 
   // One person's changes are saved one after the other, so quick typing can't mix them up.
   const queue = useRef(new Map<string, Promise<unknown>>());
+  const send = useCallback(async (id: string, work: () => Promise<Call>) => {
+    setKept((l) => (l.has(id) ? l : new Set(l).add(id)));
+    const mine = (queue.current.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
+    queue.current.set(id, mine);
+    setSaving((n) => n + 1);
+    try {
+      const k = await mine;
+      if (queue.current.get(id) === mine) put(k); // an older answer would bring back older values
+      return k;
+    } catch (e) { toast((e as Error).message, true); throw e; } finally { setSaving((n) => n - 1); if (queue.current.get(id) === mine) queue.current.delete(id); }
+  }, [toast]);
   const act = useMemo<Act>(() => ({
-    save: async (id, change) => {
-      setKept((l) => (l.has(id) ? l : new Set(l).add(id)));
-      const mine = (queue.current.get(id) ?? Promise.resolve()).catch(() => {}).then(() => api<Call>("PUT", `/calls/${id}`, change));
-      queue.current.set(id, mine);
-      setSaving((n) => n + 1);
-      try {
-        const k = await mine;
-        if (queue.current.get(id) === mine) put(k); // an older answer would bring back older values
-        return k;
-      } catch (e) { toast((e as Error).message, true); throw e; } finally { setSaving((n) => n - 1); if (queue.current.get(id) === mine) queue.current.delete(id); }
-    },
+    save: (id, change) => send(id, () => api<Call>("PUT", `/calls/${id}`, change)),
+    upload: (id, field, file) => send(id, async () => api<Call>("POST", `/calls/${id}/files`, { field, name: file.name, data: await toBase64(file.blob) }, 120000)),
+    unfile: (id, field) => send(id, () => api<Call>("DELETE", `/calls/${id}/files/${field}`)),
     toGuests: async (k) => { await queue.current.get(k.id)?.catch(() => {}); setAdding(k.id); },
     remove: async (k) => {
-      if (!confirm(`Remove ${k.name} from the call list?${k.guest_id ? " They stay on the guest list." : " Their remark is deleted too."}`)) return;
+      if (!confirm(`Remove ${k.name} from the call list?${k.guest_id ? " They stay on the guest list." : " Their remark and files are deleted too."}`)) return;
       try { await api("DELETE", `/calls/${k.id}`); setCalls((l) => l?.filter((x) => x.id !== k.id) ?? null); reload(); toast(`${k.name} removed from the call list`); } catch (e) { toast((e as Error).message, true); }
     },
-  }), [toast, reload]);
-  async function add(body: object) {
+  }), [send, toast, reload]);
+  async function add(body: object, files: Record<string, Ready>) {
     const k = await api<Call>("POST", `/events/${ev.id}/calls`, body);
     setTab("all"); setFind("");
     setCalls((l) => [k, ...(l ?? [])]);
     reload();
     toast(`${k.name} added to the call list`);
-    return k;
+    for (const [field, file] of Object.entries(files)) act.upload(k.id, field, file).catch(() => toast(`${file.name} wasn't saved. Add it again on ${k.name}'s row.`, true));
   }
   const columns = useMemo(() => columnsOf(fields), [fields]);
   const sheet = useMemo<Column<Call>[]>(() => [...columns.map((f): Column<Call> => ({
     title: f.label, width: f.id === "email" || f.id === "name" ? 28 : f.type === "long" || f.id === "remark" ? 44 : undefined, date: f.type === "date",
-    value: (k) => { const v = read(k, f.id); return f.id === "interest" ? (v === "yes" ? "Interested" : v === "no" ? "Not interested" : "") : f.type === "yesno" ? say(f, v) : f.type === "number" && v !== "" && String(Number(v)) === v ? Number(v) : v; },
+    value: (k) => { if (isFile(f)) return k.files[f.id] ? location.origin + fileUrl(k.files[f.id]) : ""; const v = read(k, f.id); return f.id === "interest" ? (v === "yes" ? "Interested" : v === "no" ? "Not interested" : "") : f.type === "yesno" ? say(f, v) : f.type === "number" && v !== "" && String(Number(v)) === v ? Number(v) : v; },
   })), { title: "Added by", value: (k) => k.added_by }, { title: "Guest number", value: (k) => (k.guest_id && !k.guest_removed ? num(k.guest_number!) : "") }], [columns]);
   const done = (k: Call) => { put(k); setAdding(null); reload(); toast(`${k.name} is on the guest list`); };
 
@@ -101,7 +106,8 @@ function List({ ev }: { ev: Ev }) {
           {admin && <Export name={`${ev.title} call list`} sheet="Call list" columns={sheet} disabled={!calls?.length}
             load={async () => { await Promise.allSettled(queue.current.values()); return api<Call[]>("GET", `/events/${ev.id}/calls`); }} />}
           <button className="btn btn-md btn-soft" disabled={!calls} onClick={() => setImporting(true)}><Upload size={16} /> Import people</button>
-          <button className="btn btn-md btn-primary" onClick={() => setOpen((n) => n + 1)}><UserPlus size={17} /> Add person</button></div>
+          {/* On a computer the empty row at the top of the list is always there. On a phone this opens it. */}
+          <button className="btn btn-md btn-primary ev-addphone" onClick={() => setOpen((n) => n + 1)}><UserPlus size={17} /> Add person</button></div>
       </div>
       <ErrorBox text={error} />
       {!calls ? !error && <p className="muted">Loading…</p> : (
@@ -131,14 +137,16 @@ const NEEDED = ["name", "phone"];
 /** The sheet's columns can become any field this event's call list has. */
 function Import({ ev, fields, calls, admin, onClose, onDone }: { ev: Ev; fields: CallField[]; calls: Call[]; admin: boolean; onClose: () => void; onDone: (n: number) => void }) {
   const targets = useMemo<Target[]>(() => [{ id: "name", label: "Name", kind: "name" }, { id: "phone", label: "Contact number", kind: "phone" },
-    ...fields.map((f): Target => ({ id: f.id, label: f.label, options: f.options, max: f.id === "last_call" ? today() : undefined, kind: f.id === "email" || f.id === "interest" ? f.id : f.type }))], [fields]);
+    ...fields.filter((f) => !isFile(f)).map((f): Target => ({ id: f.id, label: f.label, options: f.options, max: f.id === "last_call" ? today() : undefined, kind: (f.id === "interest" ? f.id : f.type) as Target["kind"] }))], [fields]);
   const taken = useMemo(() => new Set(calls.flatMap((k) => sameAs(k, false))), [calls]);
+  const written = fields.filter((f) => !isFile(f)); // files can't be in a sheet
+  const kinds: Partial<Record<CallField["type"], string>> = { phone: "0777654321", email: "nimal@example.com", link: "https://example.com", time: "14:30", date: today() };
   const sample: Record<string, string> = { email: "nimal@example.com", interest: "Interested", last_call: today(), in_group: "No" };
   return (
     <ImportSheet title="Import people to call" sub="Use any Excel (.xlsx) or CSV file. The columns can have any title and any order. Only a name and a contact number are needed." noun={["person", "people"]}
       targets={targets} needed={NEEDED} taken={taken} max={2000} onClose={onClose}
       other={[has(fields, "remark") && "A column that doesn't fit anywhere can go into Remark. Its title is kept.", admin && "To give it a place of its own, add it with Edit fields first."].filter(Boolean).join(" ")}
-      example={{ file: "call list example.csv", rows: [["Name", "Contact number", ...fields.map((f) => f.label)], ["Nimal Perera", "0771234567", ...fields.map((f) => sample[f.id] ?? (f.type === "select" ? f.options![0] : ""))]] }}
+      example={{ file: "call list example.csv", rows: [["Name", "Contact number", ...written.map((f) => f.label)], ["Nimal Perera", "0771234567", ...written.map((f) => sample[f.id] ?? kinds[f.type] ?? (f.type === "select" ? f.options![0] : ""))]] }}
       onSave={async (rows) => {
         const calls = rows.map(({ line, values }) => {
           const { in_group, ...v } = values;
@@ -193,7 +201,7 @@ export function CallNotes({ call, ev }: { call: NonNullable<Guest["call"]>; ev: 
   const fields = fieldsOf(ev).filter((f) => f.on && f.id !== "email" && f.id !== "remark");
   return (
     <section className="ev-box"><h3>Call list <Link className="linklike small" to={`${base}/e/${ev.id}/calls?c=${call.id}`}><Pencil size={14} /> Edit</Link></h3>
-      {fields.length > 0 && <dl className="ev-dl">{fields.map((f) => <Fragment key={f.id}><dt>{f.label}</dt><dd className="ev-pre">{answer(f)}</dd></Fragment>)}</dl>}
+      {fields.length > 0 && <dl className="ev-dl">{fields.map((f) => <Fragment key={f.id}><dt>{f.label}</dt><dd className="ev-pre">{isFile(f) ? (call.files[f.id] ? <a href={fileUrl(call.files[f.id])} target="_blank" rel="noreferrer">{call.files[f.id].name}</a> : "Not added") : answer(f)}</dd></Fragment>)}</dl>}
     </section>
   );
 }

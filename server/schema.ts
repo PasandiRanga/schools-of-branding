@@ -196,4 +196,18 @@ export const MIGRATIONS: string[][] = [
     `alter table events add column if not exists call_fields jsonb`,
     `alter table calls add column if not exists extra jsonb not null default '{}'`,
   ],
+  [
+    // Files the team adds to a person on the call list: one for each upload field. Only the team can open them.
+    `create table call_files (
+      id uuid primary key default gen_random_uuid(),
+      call_id uuid not null references calls (id) on delete cascade,
+      field text not null,
+      name text not null,
+      type text not null check (type in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
+      data bytea not null,
+      added_by_name text not null,
+      created_at timestamptz not null default now(),
+      unique (call_id, field)
+    )`,
+  ],
 ];

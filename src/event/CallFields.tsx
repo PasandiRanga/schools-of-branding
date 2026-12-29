@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, PhoneCall, Plus, X } from "lucide-react";
-import { BUILT_IN, isBuiltIn, MAX_FIELDS, TYPES, type CallField, type FieldType } from "../../server/callfields";
+import { BUILT_IN, isBuiltIn, isFile, MAX_FIELDS, TYPE_GROUPS, TYPES, type CallField, type FieldType } from "../../server/callfields";
 
 const newId = () => `f_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("")}`;
 const sameAsUsual = (list: CallField[]) => { const on = list.filter((f) => f.on); return on.length === BUILT_IN.length && on.every((f, i) => f.id === BUILT_IN[i].id); };
 
 /** Lets an admin choose what the team notes about each person they call for this event. */
-export default function CallFields({ value, saved, onChange }: { value: CallField[]; saved: CallField[]; onChange: (v: CallField[]) => void }) {
+export default function CallFields({ value, saved, used, onChange }: { value: CallField[]; saved: CallField[]; used: Set<string> | null; onChange: (v: CallField[]) => void }) {
   const [fresh, setFresh] = useState(""); // the field just added, so its name can be typed straight away
   const on = value.filter((f) => f.on);
   const off = value.filter((f) => !f.on);
   const isSaved = (f: CallField) => saved.some((s) => s.id === f.id);
+  const locked = (f: CallField) => isSaved(f) && (!used || used.has(f.id)); // people have answered it, so its type stays
   const change = (id: string, x: Partial<CallField>) => onChange(value.map((f) => (f.id === id ? { ...f, ...x } : f)));
   const move = (i: number, by: number) => { const l = [...on]; [l[i], l[i + by]] = [l[i + by], l[i]]; onChange([...l, ...off]); };
   // A field that was never saved has no answers, so it just goes.
@@ -21,18 +22,19 @@ export default function CallFields({ value, saved, onChange }: { value: CallFiel
   return (
     <div className="ev-new__box ev-fields" id="call-fields">
       <div className="ev-new__line"><PhoneCall size={19} /><b>What the team notes on each call</b></div>
-      <small className="muted">Name and contact number are always there. Add, remove or reorder the rest for this event.</small>
+      <small className="muted">Name and contact number are always there. Add, remove or reorder the rest for this event. A field's type can change until someone has filled it in.</small>
       <ul>
         {on.map((f, i) => (
           <li key={f.id}>
             <div className="ev-fields__what">
               {isBuiltIn(f.id) ? <span><b>{f.label}</b><small>{TYPES[f.type]}</small></span> : <>
                 <input aria-label="Field name" placeholder="Field name, e.g. Company" maxLength={60} autoFocus={f.id === fresh} value={f.label} onChange={(e) => change(f.id, { label: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-                {isSaved(f) ? <small className="ev-fields__type">{TYPES[f.type]}</small> : (
-                  <select aria-label={`Kind of answer for ${f.label || "the new field"}`} value={f.type} onChange={(e) => change(f.id, { type: e.target.value as FieldType })}>
-                    {Object.entries(TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                {locked(f) ? <small className="ev-fields__type">{TYPES[f.type]}</small> : (
+                  <select aria-label={`Type of ${f.label || "the new field"}`} value={f.type} onChange={(e) => change(f.id, { type: e.target.value as FieldType })}>
+                    {TYPE_GROUPS.map(([group, list]) => <optgroup key={group} label={group}>{list.map((t) => <option key={t} value={t}>{TYPES[t]}</option>)}</optgroup>)}
                   </select>)}
                 {f.type === "select" && <textarea rows={3} aria-label={`Choices for ${f.label || "the new field"}`} placeholder={"One choice per line\nMorning\nEvening"} value={(f.options ?? []).join("\n")} onChange={(e) => change(f.id, { options: e.target.value.split("\n") })} />}
+                {isFile(f) && !locked(f) && <small>{f.type === "image" ? "One image for each person." : `One ${f.type === "pdf" ? "PDF" : "image or PDF"} for each person. A PDF can be up to 3 MB.`} Only admins and team members can open it.</small>}
               </>}
             </div>
             <span className="ev-fields__do">

@@ -355,7 +355,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
       </section>
       {g.call && <CallNotes call={g.call} ev={ev} />}
       {admin && (g.removed_at ? <button className="btn btn-md btn-soft btn-block" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
-        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
+        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund. It is taken out of the payments list and the totals too.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }

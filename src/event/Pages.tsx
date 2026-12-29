@@ -87,7 +87,7 @@ export function CommandCenter() {
         <Stat label="Guests" value={<>{g.length}{ev.capacity && <i> / {ev.capacity}</i>}</>} note={ev.capacity ? `${Math.max(0, ev.capacity - g.length)} seats left` : undefined} />
         <Stat label="Checked in" value={inside} note={`${g.length - inside} not arrived`} />
         <Stat label="Collected" value={lkr(paid)} />
-        <Stat label="Balance to collect" value={lkr(owed)} note={`${g.filter((x) => due(x) > 0).length} guests`} />
+        <Stat label="Balance to collect" value={lkr(owed)} note={((n) => `${n} ${n === 1 ? "guest" : "guests"}`)(g.filter((x) => due(x) > 0).length)} />
         <Stat label="Passes emailed" value={sent} note={`${g.filter((x) => x.email && x.pass_status !== "sent").length} waiting to send`} />
       </div>
       {mapEmbed(ev) && <iframe className="ev-map" title="Event location on Google Maps" src={mapEmbed(ev)!} loading="lazy" referrerPolicy="no-referrer" />}
@@ -123,7 +123,7 @@ export function Payments() {
           ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by])])}><Download size={16} /> Export</button></div>
       <div className="ev-stats">
         <Stat label="Collected" value={lkr(total)} />
-        <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={`${owe.length} guests`} />
+        <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={`${owe.length} ${owe.length === 1 ? "guest" : "guests"}`} />
         {(Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => [m, list.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0)] as const).filter(([, n]) => n > 0)
           .map(([m, n]) => <Stat key={m} label={METHODS[m]} value={lkr(n)} />)}
       </div>

@@ -39,6 +39,8 @@ function Form({ ev }: { ev: Ev | null }) {
   });
   const [first] = useState(() => fieldsOf(ev ?? {}));
   const [fields, setFields] = useState(first);
+  const [used, setUsed] = useState<Set<string> | null>(ev ? null : new Set());
+  useEffect(() => { if (ev) api<{ ids: string[] }>("GET", `/events/${ev.id}/used-fields`).then((r) => setUsed(new Set(r.ids)), () => {}); }, [ev?.id]);
   // "Edit fields" on the call list opens this page at the right place.
   useEffect(() => {
     if (window.location.hash !== "#call-fields") return;
@@ -184,7 +186,7 @@ function Form({ ev }: { ev: Ev | null }) {
             <input id="f-capacity" type="number" min={1} inputMode="numeric" aria-label="Capacity" placeholder="e.g. 40" value={f.capacity} onChange={(e) => set("capacity", e.target.value)} />
           </Row>
           <h2>Call list</h2>
-          <CallFields value={fields} saved={ev ? first : []} onChange={setFields} />
+          <CallFields value={fields} saved={ev ? first : []} used={used} onChange={setFields} />
           <h2>More options</h2>
           <div className="row">
             {EXTRAS.filter(([k]) => !open.includes(k)).map(([k, label]) => (

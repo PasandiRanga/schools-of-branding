@@ -3,7 +3,7 @@ import { isLocalDb, one, q, type Row } from "./db.js";
 import {
   checkPassword, currentUser, endSession, hashPassword, HttpError, limit, newToken, sameSecret, sha, startSession, type User,
 } from "./auth.js";
-import { fieldsOf, isBuiltIn, isDay, readAnswer, readFields } from "./callfields.js";
+import { fieldsOf, isBuiltIn, isDay, isFile, MAX_FILE, readAnswer, readFields } from "./callfields.js";
 import { isEmail, isPhone } from "./contact.js";
 import { doorDay, doorSay } from "./day.js";
 import { isMapUrl } from "./maps.js";
@@ -60,11 +60,13 @@ const newCode = () => `SOB-${Array.from({ length: 8 }, () => ALPHABET[randomInt(
 const EVENT = `e.id, e.title, e.status, e.starts_at, e.ends_at, e.programme_id, e.online, e.location, e.description, e.agenda,
   e.pass_note, e.age_limit, e.price::float8 price, e.capacity, e.image_id, e.map_url`;
 const PAID = `coalesce((select sum(amount) from payments where guest_id = g.id), 0)::float8`;
+/** The files of a call list person, by field. */
+const FILES = `(select coalesce(json_object_agg(f.field, json_build_object('id', f.id, 'name', f.name, 'type', f.type)), '{}') from call_files f where f.call_id = k.id)`;
 const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.notes, g.price::float8 price, ${PAID} paid,
   g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at,
   coalesce((select name from users where id = g.added_by), g.added_by_name) added_by,
   coalesce((select name from users where id = g.checked_in_by), g.checked_in_by_name) checked_in_by,
-  (select json_build_object('id', k.id, 'interest', k.interest, 'in_group', k.in_group, 'last_call', k.last_call::text, 'extra', k.extra) from calls k where k.guest_id = g.id) as call`;
+  (select json_build_object('id', k.id, 'interest', k.interest, 'in_group', k.in_group, 'last_call', k.last_call::text, 'extra', k.extra, 'files', ${FILES}) from calls k where k.guest_id = g.id) as call`;
 // Door staff see only what they need to let someone in.
 const DOOR = `g.id, g.number, g.code, g.name, g.price::float8 price, ${PAID} paid, g.checked_in_at, g.removed_at`;
 
@@ -259,6 +261,11 @@ on("GET", "/events/:id", "user", async (c) => eventFor(c, c.p[0]));
 /** Problems in the call list format or an answer are explained to the person as they are. */
 const checked = <T>(fn: () => T): T => { try { return fn(); } catch (e) { throw bad((e as Error).message); } };
 
+/** The fields people have already answered. These keep their type. */
+const usedFields = async (eventId: string) => (await q(`select distinct jsonb_object_keys(extra) id from calls where event_id = $1
+  union select f.field from call_files f join calls k on k.id = f.call_id where k.event_id = $1`, [eventId])).map((r) => r.id as string);
+on("GET", "/events/:id/used-fields", "admin", async (c) => ({ ids: await usedFields(c.p[0]) }));
+
 async function eventInput(b: Row, old?: Row) {
   const title = str(b.title, 120, "Event name");
   if (!title) throw bad("Give the event a name.");
@@ -288,8 +295,8 @@ async function eventInput(b: Row, old?: Row) {
   }
   if (b.call_fields == null) row[15] = old?.call_fields ? JSON.stringify(old.call_fields) : null;
   else {
-    const used = old ? await q(`select distinct jsonb_object_keys(extra) id from calls where event_id = $1`, [old.id]) : [];
-    row[15] = JSON.stringify(checked(() => readFields(b.call_fields, old ? fieldsOf(old) : [], new Set(used.map((u) => u.id)))));
+    const used = old ? await usedFields(old.id) : [];
+    row[15] = JSON.stringify(checked(() => readFields(b.call_fields, old ? fieldsOf(old) : [], new Set(used))));
   }
   return row;
 }
@@ -468,16 +475,17 @@ on("DELETE", "/payments/:id", "admin", async (c) => {
            update guests set pay_rev = pay_rev + 1 where id in (select guest_id from p)`, [c.p[0]]);
   return { ok: true };
 });
+// A removed guest leaves this list and its totals too. Their payments are kept with them, and come back if they are put back.
 on("GET", "/events/:id/payments", "admin", async (c) =>
   q(`select p.id, p.amount::float8 amount, p.method, p.at, g.name guest, g.number, u.name taken_by
      from payments p join guests g on g.id = p.guest_id left join users u on u.id = p.taken_by
-     where g.event_id = $1 order by p.at desc`, [c.p[0]]));
+     where g.event_id = $1 and g.removed_at is null order by p.at desc`, [c.p[0]]));
 
 /* ---------- call list ---------- */
 // Anyone who is on the guest list too shows the guest's own details.
 const shared = (call: string, guest = call) => `case when g.id is null then k.${call} else g.${guest} end as ${call}`;
 const CALL = `k.id, k.event_id, k.guest_id, g.number guest_number, g.removed_at is not null as guest_removed, ${shared("name")}, ${shared("phone")},
-  ${shared("email")}, ${shared("remark", "notes")}, k.interest, k.in_group, k.last_call::text last_call, k.extra, k.created_at,
+  ${shared("email")}, ${shared("remark", "notes")}, k.interest, k.in_group, k.last_call::text last_call, k.extra, ${FILES} files, k.created_at,
   coalesce((select name from users where id = k.added_by), k.added_by_name) added_by`;
 const CALLS = `calls k left join guests g on g.id = k.guest_id`;
 async function callFor(c: Ctx, id: string): Promise<Row> {
@@ -550,6 +558,40 @@ on("PUT", "/calls/:id", "team", async (c) => {
        extra = jsonb_strip_nulls(extra || $9::jsonb) where id = $1`,
     [k.id, v.name, v.phone, v.email, v.remark, v.interest, v.in_group, v.last_call, extra]);
   return callFor(c, k.id);
+});
+/** What a file really is, from its first bytes. Its name could say anything. */
+const fileType = (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.subarray(0, 8).toString("latin1") === "\x89PNG\r\n\x1a\n" ? "image/png"
+  : b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" ? "image/webp" : b.subarray(0, 1024).includes("%PDF-") ? "application/pdf" : null;
+const ENDING: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+/** Adds a file to an upload field. A new file takes the place of the old one. */
+on("POST", "/calls/:id/files", "team", async (c) => {
+  const k = await callFor(c, c.p[0]);
+  const f = fieldsOf(await eventFor(c, k.event_id)).find((x) => x.id === c.body.field && x.on && isFile(x));
+  if (!f) throw new HttpError(409, "The call list fields were just changed. Refresh the page and try again.");
+  const b = Buffer.from(String(c.body.data ?? ""), "base64");
+  if (b.length > MAX_FILE) throw bad("This file is too big (3 MB at most).");
+  const type = fileType(b);
+  if (!type || b.length < 50 || (f.type === "pdf" && type !== "application/pdf") || (f.type === "image" && type === "application/pdf"))
+    throw bad(`Choose ${f.type === "pdf" ? "a PDF" : f.type === "image" ? "an image" : "an image or a PDF"} for ${f.label}.`);
+  const name = `${String(c.body.name ?? "").replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, " ").replace(/\.[a-z0-9]{1,5}$/i, "").trim().slice(0, 100) || "file"}.${ENDING[type]}`;
+  await q(`insert into call_files (call_id, field, name, type, data, added_by_name) values ($1, $2, $3, $4, decode($5, 'base64'), $6)
+    on conflict (call_id, field) do update set id = excluded.id, name = excluded.name, type = excluded.type, data = excluded.data, added_by_name = excluded.added_by_name, created_at = now()`,
+    [k.id, f.id, name, type, b.toString("base64"), c.user.name]);
+  return callFor(c, k.id);
+});
+on("DELETE", "/calls/:id/files/:t", "team", async (c) => {
+  const k = await callFor(c, c.p[0]);
+  await q(`delete from call_files where call_id = $1 and field = $2`, [k.id, c.p[1]]);
+  return callFor(c, k.id);
+});
+on("GET", "/call-files/:id", "team", async (c) => {
+  const f = await one(`select f.name, f.type, encode(f.data, 'base64') d, k.event_id from call_files f join calls k on k.id = f.call_id where f.id = $1`, [c.p[0]]);
+  if (!f) throw new HttpError(404, "This file was removed or replaced.");
+  await eventFor(c, f.event_id);
+  return new Response(new Uint8Array(Buffer.from(f.d, "base64")), {
+    headers: { "content-type": f.type, "content-disposition": `inline; filename="file.${ENDING[f.type]}"; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`,
+      "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" },
+  });
 });
 /** Takes them off the call list only. A guest stays a guest. */
 on("DELETE", "/calls/:id", "team", async (c) => {

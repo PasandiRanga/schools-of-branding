@@ -28,7 +28,7 @@ export const PrivacyPage = () => (
       <li><b>When you register for an event:</b> your name, phone number and email address, the price, what you have paid and how, and any notes needed for your booking.</li>
       <li><b>On the day:</b> whether you checked in, and at what time.</li>
       <li><b>When you contact us:</b> your name, email address, phone number if you give it, your message and our replies.</li>
-      <li><b>When we call you about an event:</b> your contact details, whether you are interested and short notes about the call.</li>
+      <li><b>When we call you about an event:</b> your contact details, whether you are interested, short notes about the call, and any other details or files you give us for the event.</li>
       <li><b>If you are on our team:</b> your name, email address and password. The password is stored only in a scrambled form that nobody can read.</li>
       <li><b>To stop misuse:</b> a scrambled form of your internet address when you send a message, open a pass or log in. We clear it after about a day.</li>
     </ul>
@@ -46,16 +46,16 @@ export const PrivacyPage = () => (
     <h2>Your pass</h2>
     <p>Your pass has its own web address with a private code. Anyone who has the link or a picture of the pass can see it, so please share it only with people you trust.</p>
 
-    <h2>Google accounts</h2>
-    <p>Visitors never need a Google account. Our admins can choose to save a guest list, call list or payment list to their own Google Drive as a Google Sheet. When they do:</p>
+    <h2>How we use Google user data</h2>
+    <p>Visitors never need a Google account. The {BUSINESS.name} admin area has an Export button, which lets an admin save a guest list, call list or payment list to their own Google Drive as a Google Sheet. This is the only part of the website that connects to a Google account.</p>
     <ul>
-      <li>Google asks the admin for permission first.</li>
-      <li>The website can create new files and work only with the files it created. It can't see anything else in the admin's Google Drive.</li>
-      <li>We use this permission only to save the list the admin asked for. We don't use it for advertising, and we don't sell or pass on anything we receive from Google.</li>
-      <li>The permission stays in the browser while the page is open. We don't store it on our servers.</li>
-      <li>The admin can remove the permission at any time in their <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google account settings</a>.</li>
+      <li><b>What we access:</b> after the admin gives permission on Google's own screen, the website can create files in their Google Drive and work only with the files it created. It uses the Google permission called drive.file. It can't see, change or delete anything else in the admin's Google Drive, and it doesn't receive their Google password, contacts or emails.</li>
+      <li><b>How we use it:</b> only to save the list the admin asked for, and to show them a link to the new sheet.</li>
+      <li><b>How we store and protect it:</b> the permission is kept only in the admin's browser while the page is open, and runs out after about an hour. We never save it, or any other Google user data, on our servers. Everything is sent over a secure connection.</li>
+      <li><b>Who we share it with:</b> nobody. We don't sell Google user data, use it for advertising or use it to train AI models.</li>
+      <li><b>How to delete it:</b> the sheets belong to the admin, who can delete them in Google Drive at any time. They can also remove the website's permission in their <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google account settings</a>.</li>
     </ul>
-    <p>Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+    <p>{BUSINESS.name}'s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
     <h2>Who else handles it</h2>
     <p>We don't sell your details. These services help us run the website and handle some details for us:</p>
@@ -66,6 +66,9 @@ export const PrivacyPage = () => (
       <li><b>WhatsApp</b>, if we send your pass to you there.</li>
     </ul>
     <p>Some of these services keep information outside Sri Lanka. We may also have to share details if the law requires it.</p>
+
+    <h2>How we protect it</h2>
+    <p>Only our team can open the lists, each person with their own login, and door staff see only the events they work at. The website always uses a secure connection.</p>
 
     <h2>Cookies</h2>
     <p>We use one cookie, only to keep our team logged in. We don't use advertising or tracking cookies. Google may set its own cookies where a map is shown.</p>
