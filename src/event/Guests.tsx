@@ -295,7 +295,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
     passFile(g, ev).then((file) => { if (!gone) { url = URL.createObjectURL(file); setPic({ url, file }); } }, () => {});
     return () => { gone = true; if (url) URL.revokeObjectURL(url); };
   }, [g.name, g.code, g.number, ev]);
-  useEffect(() => { api<Payment[]>("GET", `/guests/${g.id}/payments`).then(setPayments, () => {}); }, [g.id, g.paid]);
+  useEffect(() => { api<Payment[]>("GET", `/guests/${g.id}/payments`).then(setPayments, () => {}); }, [g.id, g.paid, g.refunded]);
   const run = async (what: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(what);
     try { await fn(); if (done) toast(done); } catch (e) { toast((e as Error).message, true); reload(); }
@@ -322,8 +322,8 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}
-        {payments.map((p) => <div key={p.id} className="ev-line small"><span>{lkr(p.amount)}, {METHODS[p.method].toLowerCase()}<small>{dayOf(p.at)}, {timeOf(p.at)}{p.taken_by ? ` by ${p.taken_by}` : ""}</small></span>
-          {admin && <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button>}</div>)}
+        {payments.map((p) => <div key={p.id} className="ev-line small"><span>{lkr(p.amount)}, {METHODS[p.method].toLowerCase()}<small>{dayOf(p.at)}, {timeOf(p.at)}{p.taken_by ? ` by ${p.taken_by}` : ""}</small>{p.refunded_at && <small>Refunded {dayOf(p.refunded_at)}{p.refunded_by_name ? ` by ${p.refunded_by_name}` : ""}</small>}</span>
+          {admin && !p.refunded_at && <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button>}</div>)}
         {owed > 0 && !g.removed_at && (
           <form className="ev-payform" onSubmit={(e) => { e.preventDefault(); run("pay", async () => { onChange(await api<Guest>("POST", `/guests/${g.id}/payment`, { amount: Number(amount || owed), method, paid: g.paid })); setAmount(""); }, "Payment recorded"); }}>
             <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
@@ -355,7 +355,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
       </section>
       {g.call && <CallNotes call={g.call} ev={ev} />}
       {admin && (g.removed_at ? <button className="btn btn-md btn-soft btn-block" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
-        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund. It is taken out of the payments list and the totals too.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
+        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund. It leaves the totals and moves to Not coming on the Payments page.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }

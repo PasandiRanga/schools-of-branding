@@ -30,6 +30,8 @@ export type DoorGuest = {
 export type Guest = DoorGuest & {
   event_id: string; email: string | null; phone: string | null; notes: string | null; source: "added" | "import" | "walkin";
   pass_status: "none" | "sent" | "failed"; pass_sent_at: string | null; created_at: string;
+  /** Money given back after they were removed. It is not part of `paid`. */
+  refunded: number;
   /** Names of the people who registered them and checked them in. Empty for older guests. */
   added_by: string | null; checked_in_by: string | null;
   /** Set when they came from the call list. */
@@ -47,7 +49,8 @@ export type Call = {
 export type CallFile = { id: string; name: string; type: string };
 /** Opens only for people who are logged in and may see the call list. */
 export const fileUrl = (f: CallFile) => `/api/call-files/${f.id}`;
-export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
+export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number; guest_id?: string; phone?: string | null; removed_at?: string | null;
+  refunded_at: string | null; refunded_by_name: string | null };
 export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;
 export type Method = keyof typeof METHODS;
 

@@ -210,4 +210,8 @@ export const MIGRATIONS: string[][] = [
       unique (call_id, field)
     )`,
   ],
+  [
+    // Money given back to a guest who was removed. The payment stays on record but no longer counts as paid.
+    `alter table payments add column if not exists refunded_at timestamptz, add column if not exists refunded_by_name text`,
+  ],
 ];

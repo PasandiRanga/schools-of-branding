@@ -59,11 +59,11 @@ const newCode = () => `SOB-${Array.from({ length: 8 }, () => ALPHABET[randomInt(
 /* ---------- shared queries ---------- */
 const EVENT = `e.id, e.title, e.status, e.starts_at, e.ends_at, e.programme_id, e.online, e.location, e.description, e.agenda,
   e.pass_note, e.age_limit, e.price::float8 price, e.capacity, e.image_id, e.map_url`;
-const PAID = `coalesce((select sum(amount) from payments where guest_id = g.id), 0)::float8`;
+const PAID = `coalesce((select sum(amount) from payments where guest_id = g.id and refunded_at is null), 0)::float8`;
 /** The files of a call list person, by field. */
 const FILES = `(select coalesce(json_object_agg(f.field, json_build_object('id', f.id, 'name', f.name, 'type', f.type)), '{}') from call_files f where f.call_id = k.id)`;
 const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.notes, g.price::float8 price, ${PAID} paid,
-  g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at,
+  coalesce((select sum(amount) from payments where guest_id = g.id and refunded_at is not null), 0)::float8 refunded, g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at,
   coalesce((select name from users where id = g.added_by), g.added_by_name) added_by,
   coalesce((select name from users where id = g.checked_in_by), g.checked_in_by_name) checked_in_by,
   (select json_build_object('id', k.id, 'interest', k.interest, 'in_group', k.in_group, 'last_call', k.last_call::text, 'extra', k.extra, 'files', ${FILES}) from calls k where k.guest_id = g.id) as call`;
@@ -450,7 +450,7 @@ on("POST", "/guests/:id/restore", "admin", async (c) => {
 });
 on("GET", "/guests/:id/payments", "team", async (c) => {
   const g = await guestFor(c, c.p[0]);
-  return q(`select p.id, p.amount::float8 amount, p.method, p.at, u.name taken_by from payments p left join users u on u.id = p.taken_by
+  return q(`select p.id, p.amount::float8 amount, p.method, p.at, p.refunded_at, p.refunded_by_name, u.name taken_by from payments p left join users u on u.id = p.taken_by
      where p.guest_id = $1 order by p.at`, [g.id]);
 });
 on("POST", "/guests/:id/payment", "user", async (c) => {
@@ -475,11 +475,26 @@ on("DELETE", "/payments/:id", "admin", async (c) => {
            update guests set pay_rev = pay_rev + 1 where id in (select guest_id from p)`, [c.p[0]]);
   return { ok: true };
 });
-// A removed guest leaves this list and its totals too. Their payments are kept with them, and come back if they are put back.
+// Records that a removed guest got their money back. It moves no money itself.
+on("POST", "/guests/:id/refund", "admin", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  const done = await q(`update payments p set refunded_at = now(), refunded_by_name = $2 from guests g
+     where g.id = $1 and p.guest_id = g.id and g.removed_at is not null and p.refunded_at is null returning p.id`, [g.id, c.user.name]);
+  if (!done.length) throw new HttpError(409, "There is nothing to refund. Someone may have marked it already, or put this guest back on the list.");
+  return { ok: true };
+});
+on("DELETE", "/payments/:id/refund", "admin", async (c) => {
+  // Once a guest is back on the list they may have paid again, so an old refund stays as it is.
+  const r = await one(`update payments p set refunded_at = null, refunded_by_name = null from guests g
+     where p.id = $1 and g.id = p.guest_id and g.removed_at is not null returning p.id`, [c.p[0]]);
+  if (!r) throw new HttpError(409, "This guest is back on the list, so the refund can't be undone.");
+  return { ok: true };
+});
+// Payments of removed guests come too, marked with `removed_at`: the page keeps them in a tab of their own, out of the totals.
 on("GET", "/events/:id/payments", "admin", async (c) =>
-  q(`select p.id, p.amount::float8 amount, p.method, p.at, g.name guest, g.number, u.name taken_by
+  q(`select p.id, p.amount::float8 amount, p.method, p.at, p.guest_id, g.name guest, g.phone, g.number, g.removed_at, p.refunded_at, p.refunded_by_name, u.name taken_by
      from payments p join guests g on g.id = p.guest_id left join users u on u.id = p.taken_by
-     where g.event_id = $1 and g.removed_at is null order by p.at desc`, [c.p[0]]));
+     where g.event_id = $1 order by p.at desc`, [c.p[0]]));
 
 /* ---------- call list ---------- */
 // Anyone who is on the guest list too shows the guest's own details.
