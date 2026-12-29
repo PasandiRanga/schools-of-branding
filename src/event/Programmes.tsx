@@ -27,7 +27,7 @@ export function Programmes() {
     <>
       <div className="ev-head">
         <div><h1>Programmes</h1><p>The courses you teach. Dates and venues belong in events.</p></div>
-        <Link to="/admin/programmes/new" className="btn btn-primary btn-sm"><Plus size={17} /> New programme</Link>
+        <Link to="/admin/programmes/new" className="btn btn-md btn-primary"><Plus size={17} /> New programme</Link>
       </div>
       <ErrorBox text={error} />
       {!list ? !error && <p className="muted">Loading…</p> : !list.length ? (
@@ -40,8 +40,8 @@ export function Programmes() {
                 <span className="ev-progs__img">{photoOf(p) && <img src={photoOf(p)!} alt="" loading="lazy" />}</span>
                 <span><b>{p.title}</b><small>{p.live ? "On the website" : "Hidden"} · {p.events === 1 ? "1 event" : `${p.events} events`}</small></span>
               </Link>
-              <button className="ev-icon" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move ${p.title} up`}><ArrowUp size={19} /></button>
-              <button className="ev-icon" disabled={busy || i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${p.title} down`}><ArrowDown size={19} /></button>
+              <button className="icon-btn" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move ${p.title} up`}><ArrowUp size={19} /></button>
+              <button className="icon-btn" disabled={busy || i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${p.title} down`}><ArrowDown size={19} /></button>
             </li>
           ))}
         </ul>
@@ -134,8 +134,8 @@ function Form({ p }: { p: Programme | null }) {
           <label className="ev-switch ev-prog__live"><input type="checkbox" name="live" defaultChecked={p?.live ?? true} /><i />Show on the website</label>
           <ErrorBox text={error} />
           <div className="ev-prog__actions">
-            <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save programme"}</button>
-            {p && <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>Delete programme</button>}
+            <button className="btn btn-lg btn-primary" disabled={busy}>{busy ? "Saving…" : "Save programme"}</button>
+            {p && <button type="button" className="btn btn-lg btn-danger" disabled={busy} onClick={remove}>Delete programme</button>}
           </div>
         </div>
       </form>

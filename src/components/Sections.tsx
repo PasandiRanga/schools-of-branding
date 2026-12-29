@@ -129,11 +129,11 @@ export function Formats() {
                 : "Register and join live from home. We send you the meeting link before every session."}
             </p>
             {PAGES_ON ? (
-              <Link to="/programmes#upcoming" className="btn btn-accent btn-sm">
+              <Link to="/programmes#upcoming" className="btn btn-lg btn-accent">
                 See online programmes <ArrowRight size={16} />
               </Link>
             ) : (
-              <CallButton className="btn-accent btn-sm" />
+              <CallButton className="btn-lg btn-accent" />
             )}
           </div>
           <div className="format dark reveal" data-delay="100">
@@ -151,11 +151,11 @@ export function Formats() {
               room and get direct feedback from our mentors.
             </p>
             {PAGES_ON ? (
-              <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
+              <Link to="/programmes#upcoming" className="btn btn-lg btn-primary">
                 Reserve a seat <ArrowRight size={16} />
               </Link>
             ) : (
-              <CallButton className="btn-primary btn-sm" />
+              <CallButton className="btn-lg btn-primary" />
             )}
           </div>
         </div>
@@ -238,7 +238,7 @@ export function Pricing() {
               <Link
                 to={pageLink(plan.to)}
                 state={{ topic: `Hosting: ${plan.name}` }}
-                className={`btn ${plan.featured ? "btn-accent" : "btn-ghost"}`}
+                className={`btn btn-lg ${plan.featured ? "btn-accent" : "btn-outline"}`}
               >
                 {plan.cta}
               </Link>

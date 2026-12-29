@@ -150,10 +150,10 @@ export default function BookingDetail() {
             <p className="field-hint">Photo or PDF, up to 5 MB.</p>
           </div>
           <div className="row">
-            <button className="btn btn-primary btn-sm" disabled={!file || busy} onClick={uploadSlip}>
+            <button className="btn btn-md btn-primary" disabled={!file || busy} onClick={uploadSlip}>
               <Upload size={16} /> {busy ? "Uploading…" : "Submit slip"}
             </button>
-            <button className="btn btn-plain btn-sm" onClick={cancel} disabled={busy}>Cancel booking</button>
+            <button className="btn btn-md btn-soft" onClick={cancel} disabled={busy}>Cancel booking</button>
           </div>
         </div>
       )}
@@ -162,9 +162,9 @@ export default function BookingDetail() {
         <div className="card stack">
           <p>Your seat is held for 30 minutes while you pay.</p>
           <div className="row">
-            <button className="btn btn-primary btn-sm" onClick={payNow} disabled={busy}>{busy ? "Opening PayHere…" : "Pay online now"}</button>
-            <button className="btn btn-ghost btn-sm" onClick={switchToBank} disabled={busy}>Pay by bank transfer instead</button>
-            <button className="btn btn-plain btn-sm" onClick={cancel} disabled={busy}>Cancel</button>
+            <button className="btn btn-md btn-primary" onClick={payNow} disabled={busy}>{busy ? "Opening PayHere…" : "Pay online now"}</button>
+            <button className="btn btn-md btn-outline" onClick={switchToBank} disabled={busy}>Pay by bank transfer instead</button>
+            <button className="btn btn-md btn-soft" onClick={cancel} disabled={busy}>Cancel</button>
           </div>
         </div>
       )}
@@ -181,7 +181,7 @@ export default function BookingDetail() {
           <div className="alert alert-error" style={{ marginBottom: 0 }}>
             We couldn't verify this payment.{row.admin_note ? ` Note from the team: ${row.admin_note}` : ""}
           </div>
-          {p && <Link className="btn btn-primary btn-sm" to={`/programmes/${p.slug}`}>Try booking again</Link>}
+          {p && <Link className="btn btn-md btn-primary" to={`/programmes/${p.slug}`}>Try booking again</Link>}
         </div>
       )}
 
@@ -192,7 +192,7 @@ export default function BookingDetail() {
             {row.refund_status === "due" && " Your payment will be refunded; we'll contact you about the details."}
             {row.refund_status === "refunded" && " Your payment has been refunded."}
           </p>
-          {p && <Link className="btn btn-primary btn-sm" to={`/programmes/${p.slug}`}>Book again</Link>}
+          {p && <Link className="btn btn-md btn-primary" to={`/programmes/${p.slug}`}>Book again</Link>}
         </div>
       )}
     </div>

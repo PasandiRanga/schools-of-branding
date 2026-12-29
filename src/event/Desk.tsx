@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { setPageMeta } from "../lib/usePageTitle";
 import { SessionProvider, Toasts } from "./ui";
@@ -13,6 +13,8 @@ import Calls from "./Calls";
 import ScannerPage from "./Scanner";
 import PublicPass from "./PublicPass";
 import "./event.css";
+
+const Design = lazy(() => import("./Design"));
 
 // The same pages under both addresses. The guard moves each person to theirs, and what they may open depends on their role.
 const pages = (
@@ -32,6 +34,7 @@ const pages = (
         <Route path="programmes/new" element={<ProgrammeForm />} />
         <Route path="programmes/:pid" element={<ProgrammeForm />} />
         <Route path="team" element={<Team />} />
+        <Route path="design" element={<Suspense fallback={null}><Design /></Suspense>} />
         <Route path="messages" element={<Messages />} />
         <Route path="e/:id" element={<CommandCenter />} />
         <Route path="e/:id/edit" element={<EventForm />} />

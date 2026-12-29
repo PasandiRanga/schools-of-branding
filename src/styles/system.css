@@ -1,0 +1,63 @@
+/* =====================================================================
+   The shared pieces of the design system. See DESIGN.md for when to use
+   each one, and /admin/design to look at them. Values come from tokens.css.
+   ===================================================================== */
+
+/* ---- Buttons: class="btn btn-{size} btn-{variant}" ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border: 1.5px solid transparent; border-radius: var(--r-pill); font-family: inherit; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease), background .2s, color .2s; }
+.btn svg { flex: none; }
+.btn:focus-visible { outline: 3px solid var(--blue-300); outline-offset: 2px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-block { width: 100%; }
+
+/* sizes: small and medium are flat, large and extra large stand on a coloured edge */
+.btn-sm { min-height: var(--h-sm); padding: .3rem .9rem; font-size: var(--text-sm); }
+.btn-md { min-height: var(--h-md); padding: .45rem 1.1rem; font-size: var(--text-md); }
+.btn-lg { min-height: var(--h-lg); padding: .7rem 1.7rem; font-size: var(--text-base); }
+.btn-xl { min-height: var(--h-xl); padding: .85rem 2.1rem; font-size: var(--text-lg); }
+:is(.btn-lg, .btn-xl):is(.btn-primary, .btn-accent, .btn-outline) { box-shadow: 0 6px 0 var(--edge); }
+:is(.btn-lg, .btn-xl):not(:disabled):hover { transform: translateY(-2px); }
+:is(.btn-lg, .btn-xl):is(.btn-primary, .btn-accent, .btn-outline):not(:disabled):hover { box-shadow: 0 4px 0 var(--edge); }
+
+@media (max-width: 920px) { .btn-sm { min-height: 40px; } } /* room for a finger */
+
+/* variants */
+.btn-primary { --edge: var(--blue-ink); background: var(--blue); color: #fff; }
+.btn-primary:not(:disabled):hover { --edge: var(--blue-900); background: var(--blue-ink); }
+.btn-accent { --edge: var(--yellow-deep); background: var(--yellow); color: var(--ink); }
+.btn-accent:not(:disabled):hover { --edge: var(--yellow-700); background: var(--yellow-deep); }
+.btn-outline { --edge: var(--blue-ink); background: var(--card); color: var(--ink); border-color: var(--ink); }
+.btn-outline:not(:disabled):hover { --edge: #000; background: var(--ink); color: #fff; }
+.btn-soft { background: var(--sky-100); color: var(--ink); }
+.btn-soft:not(:disabled):hover { background: var(--sky-200); }
+.btn-quiet { background: var(--card); color: var(--blue-ink); border-color: var(--blue-200); }
+.btn-quiet:not(:disabled):hover { background: var(--blue-100); border-color: var(--blue); }
+.btn-danger { background: var(--red-100); color: var(--red-ink); }
+.btn-danger:not(:disabled):hover { background: var(--red-200); }
+
+/* ---- A button that is only an icon. It always needs an aria-label. ---- */
+.icon-btn { display: grid; place-items: center; flex: none; width: var(--h-md); height: var(--h-md); padding: 0; color: inherit; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.icon-btn:hover { background: rgba(20, 27, 36, .07); }
+.icon-btn:focus-visible { outline: 3px solid var(--blue-300); outline-offset: 2px; }
+.icon-btn-sm { width: var(--h-sm); height: var(--h-sm); }
+
+/* ---- A button that reads as a link ---- */
+.linklike { padding: 0; font: inherit; font-weight: 700; color: var(--blue); background: none; border: 0; cursor: pointer; }
+.linklike:hover { text-decoration: underline; }
+.linklike:focus-visible { outline: 3px solid var(--blue-300); outline-offset: 2px; border-radius: var(--r-xs); }
+
+/* ---- Fields: <div class="field"><label>…</label><input /></div> ---- */
+.field { display: block; margin-bottom: 1.1rem; }
+.field label { display: block; margin-bottom: .4rem; font-size: var(--text-md); font-weight: 600; color: var(--ink); }
+.field :is(input, select, textarea) { width: 100%; min-height: var(--h-lg); padding: .7rem .95rem; font: inherit; font-size: var(--text-base); color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-sm); transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.field textarea { resize: vertical; }
+.field :is(input, select, textarea):focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(27, 117, 188, .15); }
+.field-hint { margin-top: .35rem; font-size: var(--text-sm); color: var(--ink-faint); }
+
+/* ---- Messages on the page ---- */
+.alert { margin-bottom: 1.1rem; padding: .85rem 1rem; font-size: var(--text-md); border: 1px solid transparent; border-radius: var(--r-sm); }
+.alert a:not(.btn) { font-weight: 700; text-decoration: underline; }
+.alert-info { color: var(--blue-ink); background: var(--blue-100); border-color: var(--blue-200); }
+.alert-ok { color: var(--green-ink); background: var(--green-100); border-color: var(--green-300); }
+.alert-warn { color: var(--yellow-ink); background: var(--yellow-100); border-color: var(--yellow-300); }
+.alert-error { color: var(--red-ink); background: var(--red-100); border-color: var(--red-300); }

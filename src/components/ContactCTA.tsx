@@ -18,19 +18,19 @@ export default function ContactCTA({ host = false }: { host?: boolean }) {
           </p>
           <div className="cta__actions">
             {host ? (
-              <Link to={pageLink("/contact?topic=Hosting%20a%20session#message-form")} className="btn btn-accent">
+              <Link to={pageLink("/contact?topic=Hosting%20a%20session#message-form")} className="btn btn-lg btn-accent">
                 Talk to us
               </Link>
             ) : (
               <>
                 {!ONLINE_BOOKING ? (
-                  <CallButton className="btn-accent" />
+                  <CallButton className="btn-lg btn-accent" />
                 ) : (
-                  <Link to="/signup" className="btn btn-accent">
+                  <Link to="/signup" className="btn btn-lg btn-accent">
                     Create your account
                   </Link>
                 )}
-                <Link to={pageLink("/contact")} className="btn btn-ghost">
+                <Link to={pageLink("/contact")} className="btn btn-lg btn-outline">
                   {ONLINE_BOOKING ? "Contact us" : "Send a message"}
                 </Link>
               </>

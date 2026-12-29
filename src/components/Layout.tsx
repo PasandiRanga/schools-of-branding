@@ -6,7 +6,7 @@ import { PAGES_ON } from "../config";
 import { useReveal } from "../hooks/useReveal";
 import { setPageMeta, STATIC_TITLES } from "../lib/usePageTitle";
 
-const LIVE = ["/", "/programmes", "/events", "/mentors", "/contact"];
+const LIVE = ["/", "/programmes", "/events", "/mentors", "/contact", "/privacy", "/terms"];
 
 export default function Layout() {
   const { pathname, hash, key } = useLocation();

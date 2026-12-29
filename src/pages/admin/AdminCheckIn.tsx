@@ -34,7 +34,7 @@ export default function AdminCheckIn() {
       {row ? (
         <div style={{ marginTop: "1.4rem" }}>
           <CustomerPass key={row.id} row={row} onChange={setRow} door />
-          <button className="btn btn-primary btn-block" style={{ marginTop: "1rem" }} onClick={() => setRow(null)}>Next customer</button>
+          <button className="btn btn-lg btn-primary btn-block" style={{ marginTop: "1rem" }} onClick={() => setRow(null)}>Next customer</button>
         </div>
       ) : (
         <>
@@ -42,11 +42,11 @@ export default function AdminCheckIn() {
             {camera ? (
               <Scanner paused={busy} onCode={find} onError={(t) => { setCamera(false); setError(t); }} />
             ) : (
-              <button className="btn btn-primary btn-block" onClick={() => { setError(null); setCamera(true); }}>
+              <button className="btn btn-lg btn-primary btn-block" onClick={() => { setError(null); setCamera(true); }}>
                 <Camera size={18} /> Scan with camera
               </button>
             )}
-            {camera && <button className="btn btn-plain btn-block btn-sm" style={{ marginTop: "0.8rem" }} onClick={() => setCamera(false)}>Stop camera</button>}
+            {camera && <button className="btn btn-md btn-soft btn-block" style={{ marginTop: "0.8rem" }} onClick={() => setCamera(false)}>Stop camera</button>}
           </div>
           {error && <div className="alert alert-error" role="alert" style={{ marginTop: "1rem" }}>{error}</div>}
           <form className="card" style={{ marginTop: "1.2rem" }} onSubmit={(e: FormEvent) => { e.preventDefault(); find(code); }}>
@@ -54,7 +54,7 @@ export default function AdminCheckIn() {
               <label htmlFor="code">Or type the pass code</label>
               <input id="code" className="mono" placeholder="SOB-XXXXXXXXXX" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
             </div>
-            <button className="btn btn-ghost btn-block" disabled={busy || !code.trim()}>{busy ? "Looking…" : "Find customer"}</button>
+            <button className="btn btn-lg btn-outline btn-block" disabled={busy || !code.trim()}>{busy ? "Looking…" : "Find customer"}</button>
           </form>
         </>
       )}

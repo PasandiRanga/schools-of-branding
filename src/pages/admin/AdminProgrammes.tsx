@@ -53,7 +53,7 @@ export default function AdminProgrammes() {
           <h1 className="app-title">Events</h1>
           <p className="app-sub">Create an event, then add customers to it when they call.</p>
         </div>
-        <Link to="/admin/programmes/new" className="btn btn-primary btn-sm">New event</Link>
+        <Link to="/admin/programmes/new" className="btn btn-md btn-primary">New event</Link>
       </div>
 
       {toReview > 0 && (
@@ -133,8 +133,8 @@ export default function AdminProgrammes() {
                     </td>
                     <td>
                       <div className="row">
-                        <Link className="btn btn-primary btn-xs" to={`/admin/programmes/${p.id}/customers`}>Customers</Link>
-                        <Link className="btn btn-plain btn-xs" to={`/admin/programmes/${p.id}`}>
+                        <Link className="btn btn-sm btn-primary" to={`/admin/programmes/${p.id}/customers`}>Customers</Link>
+                        <Link className="btn btn-sm btn-soft" to={`/admin/programmes/${p.id}`}>
                           {hasEnded(p) && p.status === "published" ? "Photos & details" : "Edit"}
                         </Link>
                       </div>

@@ -96,7 +96,7 @@ export default function ImportSheet({ title, sub, noun, targets, needed, check, 
         </>}
       </>}
       <ErrorBox text={say} />
-      <div className="ev-foot"><button className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!list.length || missing.length > 0 || list.length > max || busy} onClick={save}>{busy ? "Importing…" : full ? "Import anyway" : list.length && !missing.length ? `Import ${count(list.length)}` : "Import"}</button></div>
+      <div className="ev-foot"><button className="btn btn-md btn-soft" onClick={onClose}>Cancel</button><button className="btn btn-md btn-primary" disabled={!list.length || missing.length > 0 || list.length > max || busy} onClick={save}>{busy ? "Importing…" : full ? "Import anyway" : list.length && !missing.length ? `Import ${count(list.length)}` : "Import"}</button></div>
     </Modal>
   );
 }

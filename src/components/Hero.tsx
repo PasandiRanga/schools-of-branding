@@ -30,10 +30,10 @@ export default function Hero() {
       </p>
 
       <div className="hero__cta reveal" data-delay="180">
-        <Link to={pageLink("/events")} className="btn btn-primary">
+        <Link to={pageLink("/events")} className="btn btn-lg btn-primary">
           Join a session
         </Link>
-        <CallButton className="btn-ghost" />
+        <CallButton className="btn-lg btn-outline" />
       </div>
 
       <div className="hero__gallery reveal" data-delay="240">

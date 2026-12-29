@@ -12,7 +12,7 @@ export default function Mentors() {
         highlight="mentors"
         sub="Working designers, marketers and founders who teach from real experience, led by our co-founders, Janidu Chandrasekara and Hansana Janinda."
       >
-        <Link to="/programmes" className="btn btn-primary">
+        <Link to="/programmes" className="btn btn-lg btn-primary">
           See what they teach
         </Link>
       </PageHeader>

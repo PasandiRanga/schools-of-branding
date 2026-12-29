@@ -14,10 +14,10 @@ export default function NotFound() {
           your brand.
         </p>
         <div className="notfound__actions">
-          <Link to="/" className="btn btn-primary">
+          <Link to="/" className="btn btn-lg btn-primary">
             Back to home
           </Link>
-          <Link to={pageLink("/programmes")} className="btn btn-ghost">
+          <Link to={pageLink("/programmes")} className="btn btn-lg btn-outline">
             Browse programmes
           </Link>
         </div>

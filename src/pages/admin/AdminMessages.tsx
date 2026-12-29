@@ -69,14 +69,14 @@ export default function AdminMessages() {
                   </div>
                 </div>
                 <div className="row">
-                  <a className="btn btn-primary btn-xs"
+                  <a className="btn btn-sm btn-primary"
                     href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.topic || "your message"} | Schools of Branding`)}`}>
                     Reply
                   </a>
                   {m.handled_at ? (
-                    <button className="btn btn-plain btn-xs" onClick={() => setHandled(m, false)}>Mark as new</button>
+                    <button className="btn btn-sm btn-soft" onClick={() => setHandled(m, false)}>Mark as new</button>
                   ) : (
-                    <button className="btn btn-plain btn-xs" onClick={() => setHandled(m, true)}>Mark done</button>
+                    <button className="btn btn-sm btn-soft" onClick={() => setHandled(m, true)}>Mark done</button>
                   )}
                 </div>
               </header>

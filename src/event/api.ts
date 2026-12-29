@@ -33,7 +33,7 @@ export type Guest = DoorGuest & {
   /** Names of the people who registered them and checked them in. Empty for older guests. */
   added_by: string | null; checked_in_by: string | null;
   /** Set when they came from the call list. */
-  call: Pick<Call, "id" | "interest" | "in_group" | "last_call" | "extra"> | null;
+  call: Pick<Call, "id" | "interest" | "in_group" | "last_call" | "extra" | "files"> | null;
 };
 /** Someone to call before an event. Name, phone, email and remark are the guest's own once they are on the guest list. */
 export type Call = {
@@ -41,7 +41,12 @@ export type Call = {
   interest: "yes" | "no" | null; remark: string | null; last_call: string | null; in_group: boolean; added_by: string; created_at: string;
   /** Answers to the fields an admin added to this event, by field id. */
   extra: Record<string, string | null>;
+  /** What is in the upload fields, by field id. */
+  files: Record<string, CallFile>;
 };
+export type CallFile = { id: string; name: string; type: string };
+/** Opens only for people who are logged in and may see the call list. */
+export const fileUrl = (f: CallFile) => `/api/call-files/${f.id}`;
 export type Payment = { id: string; amount: number; method: Method; at: string; taken_by: string | null; guest?: string; number?: number };
 export const METHODS = { cash: "Cash", bank_transfer: "Bank transfer", card: "Card", other: "Other" } as const;
 export type Method = keyof typeof METHODS;
@@ -52,14 +57,14 @@ export class ApiError extends Error {
   }
 }
 /** Status 0 means the phone couldn't reach the server at all. */
-export async function api<T = { ok: true }>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+export async function api<T = { ok: true }>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, wait = 30000): Promise<T> {
   let r: Response;
   try {
     r = await fetch(`/api${path}`, {
       method,
       headers: { "x-sob": "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(wait),
     });
   } catch {
     throw new ApiError(0, "No connection. Check the internet and try again.");

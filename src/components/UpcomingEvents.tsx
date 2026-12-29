@@ -56,17 +56,17 @@ export default function UpcomingEvents({ home = false, next, past, failed, onPro
           ) : (
             <div className="events__none">
               <p>{failed ? "Our events couldn't be loaded. Refresh the page, or call us." : next ? "New dates are coming soon. Call us and we'll tell you when the next event is planned." : "Loading events…"}</p>
-              {(next || failed) && <CallButton className="btn-primary btn-sm" />}
+              {(next || failed) && <CallButton className="btn-lg btn-primary" />}
             </div>
           )}
         </div>
-        {home && (next?.length || past.length > 0) ? <Link to="/events" className="btn btn-ghost events__all">See all events</Link> : null}
+        {home && (next?.length || past.length > 0) ? <Link to="/events" className="btn btn-lg btn-outline events__all">See all events</Link> : null}
         {!home && past.length > 0 && (
           <div className="events">
             <div className="section-head"><h2>Past <span className="hl">events</span></h2></div>
             <div className="events__grid">{(all ? past : past.slice(0, FIRST)).map((e) => <EventCard key={e.id} e={e} only={past.length === 1} past onProgramme={onProgramme} />)}</div>
             {past.length > FIRST && !all && (
-              <button type="button" className="btn btn-ghost events__all" onClick={() => setAll(true)}>Show all {past.length} past events</button>
+              <button type="button" className="btn btn-lg btn-outline events__all" onClick={() => setAll(true)}>Show all {past.length} past events</button>
             )}
           </div>
         )}

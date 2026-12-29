@@ -103,13 +103,13 @@ export default function Export<T>({ name, sheet, columns, load, disabled }: { na
   }
   return (
     <div className="ev-export" ref={box}>
-      <button className="btn btn-plain btn-sm" disabled={disabled || busy} aria-expanded={open} onClick={() => setOpen(!open)}><Download size={16} /> {busy ? "Exporting…" : "Export"} <ChevronDown size={15} /></button>
+      <button className="btn btn-md btn-soft" disabled={disabled || busy} aria-expanded={open} onClick={() => setOpen(!open)}><Download size={16} /> {busy ? "Exporting…" : "Export"} <ChevronDown size={15} /></button>
       {open && <div className="ev-export__menu">
         <button disabled={!CLIENT} onClick={() => go(true)}><b>Google Sheets</b><small>{CLIENT ? "Saves a new sheet in your Google Drive" : "Google isn't connected to this site yet"}</small></button>
         <button onClick={() => go(false)}><b>Excel file</b><small>Downloads to this device</small></button>
       </div>}
       {link && <Modal title="Your Google Sheet is ready" sub="It's a copy of the list as it is now. Changes in the sheet don't come back here." onClose={() => setLink(null)}>
-        <a className="btn btn-primary" href={link} target="_blank" rel="noreferrer" onClick={() => setLink(null)}><ExternalLink size={17} /> Open the sheet</a>
+        <a className="btn btn-lg btn-primary" href={link} target="_blank" rel="noreferrer" onClick={() => setLink(null)}><ExternalLink size={17} /> Open the sheet</a>
       </Modal>}
     </div>
   );

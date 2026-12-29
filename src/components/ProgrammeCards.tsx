@@ -32,7 +32,7 @@ export default function ProgrammeCards({ list, failed, onOpen, page = false }: {
             ))}
           </div>
         )}
-        {!page && list && list.length > 0 && <Link to="/programmes" className="btn btn-ghost events__all">See all programmes</Link>}
+        {!page && list && list.length > 0 && <Link to="/programmes" className="btn btn-lg btn-outline events__all">See all programmes</Link>}
       </div>
     </section>
   );

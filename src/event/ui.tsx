@@ -74,7 +74,7 @@ export function Modal({ title, sub, onClose, side, children }: {
       <div className="ev-modal__in">
         <header>
           <div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
-          <button type="button" className="ev-icon" onClick={onClose} aria-label="Close"><X size={20} /></button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
         </header>
         <div className="ev-modal__body">{children}</div>
       </div>
@@ -90,7 +90,7 @@ export function Password(p: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <span className="ev-pw">
       <input {...p} type={show ? "text" : "password"} aria-label={p.name === "newPassword" ? "New password" : "Password"} autoCapitalize="none" spellCheck={false} />
-      <button type="button" className="ev-icon" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>
+      <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>
         {show ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
     </span>

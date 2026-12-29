@@ -8,6 +8,8 @@
       "destination": "/api?path=public/preview/:code"
     },
     { "source": "/api/:path*", "destination": "/api?path=:path*" },
+    { "source": "/privacy", "destination": "/privacy/index.html" },
+    { "source": "/terms", "destination": "/terms/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

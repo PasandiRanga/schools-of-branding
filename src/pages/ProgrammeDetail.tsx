@@ -179,10 +179,10 @@ export default function ProgrammeDetail() {
           ) : !ONLINE_BOOKING ? (
             <div className="stack">
               {BUSINESS.phone && (
-                <a className="btn btn-primary btn-block" href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}>Call {BUSINESS.phone}</a>
+                <a className="btn btn-lg btn-primary btn-block" href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}>Call {BUSINESS.phone}</a>
               )}
               <Link
-                className={`btn btn-block ${BUSINESS.phone ? "btn-ghost" : "btn-primary"}`}
+                className={`btn btn-lg btn-block ${BUSINESS.phone ? "btn-outline" : "btn-primary"}`}
                 to={`/contact?event=${encodeURIComponent(`${p.title}, ${formatDate(p.starts_at)}`)}#message-form`}
               >
                 Register by message
@@ -191,11 +191,11 @@ export default function ProgrammeDetail() {
             </div>
           ) : !user ? (
             <div className="stack">
-              <Link className="btn btn-primary btn-block" to={`/login?next=${next}`}>Log in to join</Link>
-              <Link className="btn btn-ghost btn-block" to={`/signup?next=${next}`}>Create an account</Link>
+              <Link className="btn btn-lg btn-primary btn-block" to={`/login?next=${next}`}>Log in to join</Link>
+              <Link className="btn btn-lg btn-outline btn-block" to={`/signup?next=${next}`}>Create an account</Link>
             </div>
           ) : isFree ? (
-            <button className="btn btn-primary btn-block" onClick={join} disabled={busy}>
+            <button className="btn btn-lg btn-primary btn-block" onClick={join} disabled={busy}>
               {busy ? "Reserving your seat…" : "Join for free"}
             </button>
           ) : (
@@ -222,7 +222,7 @@ export default function ProgrammeDetail() {
                   <input id="phone" type="tel" placeholder="07X XXX XXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </div>
               )}
-              <button className="btn btn-primary btn-block" onClick={join} disabled={busy}>
+              <button className="btn btn-lg btn-primary btn-block" onClick={join} disabled={busy}>
                 {busy ? "Please wait…" : method === "payhere" ? `Pay ${formatLKR(p.price_lkr)}` : "Reserve & get bank details"}
               </button>
               <p className="small muted join-panel__terms">
@@ -280,8 +280,8 @@ function PastEvent({ p, booking }: { p: Programme; booking: Booking | null }) {
           </div>
           {booking?.checked_in_at && <div className="alert alert-ok">You attended this event.</div>}
           <div className="stack">
-            <Link className="btn btn-primary btn-block" to="/programmes#upcoming">See upcoming programmes</Link>
-            <Link className="btn btn-ghost btn-block" to="/pricing">Host one like this</Link>
+            <Link className="btn btn-lg btn-primary btn-block" to="/programmes#upcoming">See upcoming programmes</Link>
+            <Link className="btn btn-lg btn-outline btn-block" to="/pricing">Host one like this</Link>
           </div>
         </aside>
       </div>
@@ -294,7 +294,7 @@ function ExistingBooking({ booking, busy, onPay, onBank }: { booking: Booking; b
     return (
       <div className="stack">
         <div className="alert alert-ok">You're booked in. See you there!</div>
-        <Link className="btn btn-primary btn-block" to={`/ticket/${booking.ticket_code}`}>View my pass</Link>
+        <Link className="btn btn-lg btn-primary btn-block" to={`/ticket/${booking.ticket_code}`}>View my pass</Link>
       </div>
     );
   }
@@ -302,17 +302,17 @@ function ExistingBooking({ booking, busy, onPay, onBank }: { booking: Booking; b
     return (
       <div className="stack">
         <div className="alert alert-info">Your seat is held. Finish paying to get your pass.</div>
-        <button className="btn btn-primary btn-block" onClick={onPay} disabled={busy}>
+        <button className="btn btn-lg btn-primary btn-block" onClick={onPay} disabled={busy}>
           {busy ? "Opening PayHere…" : "Continue to payment"}
         </button>
-        <button className="btn btn-ghost btn-block" onClick={onBank} disabled={busy}>Pay by bank transfer instead</button>
+        <button className="btn btn-lg btn-outline btn-block" onClick={onBank} disabled={busy}>Pay by bank transfer instead</button>
       </div>
     );
   }
   return (
     <div className="stack">
       <div className="alert alert-info">{STATUS_LABEL[booking.status]}</div>
-      <Link className="btn btn-primary btn-block" to={`/bookings/${booking.id}`}>
+      <Link className="btn btn-lg btn-primary btn-block" to={`/bookings/${booking.id}`}>
         {booking.status === "pending_payment" ? "Bank details & upload slip" : "View booking"}
       </Link>
     </div>

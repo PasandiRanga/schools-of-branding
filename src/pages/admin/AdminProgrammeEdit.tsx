@@ -250,7 +250,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
     <form onSubmit={onSubmit} noValidate className="app-page--mid" style={{ margin: 0 }}>
       <div className="app-head">
         <h1 className="app-title">{past ? "Add a past event" : isNew ? "New event" : isPast ? "Edit past event" : "Edit event"}</h1>
-        {!isNew && <Link className="btn btn-ghost btn-sm" to={`/admin/programmes/${id}/customers`}>Customers</Link>}
+        {!isNew && <Link className="btn btn-md btn-outline" to={`/admin/programmes/${id}/customers`}>Customers</Link>}
       </div>
       {saved && (
         <div className="alert alert-ok">
@@ -303,7 +303,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
         {f.image_url && (
           <div className="row" style={{ marginBottom: "1rem" }}>
             <img src={f.image_url} alt="" style={{ width: 160, borderRadius: 12, aspectRatio: "16/9", objectFit: "cover" }} />
-            <button type="button" className="btn btn-plain btn-xs" onClick={() => setF((p) => ({ ...p, image_url: "" }))}>Remove image</button>
+            <button type="button" className="btn btn-sm btn-soft" onClick={() => setF((p) => ({ ...p, image_url: "" }))}>Remove image</button>
           </div>
         )}
       </div>
@@ -367,7 +367,7 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
               {f.gallery.map((src, i) => (
                 <figure key={src}>
                   <img src={src} alt={`Photo ${i + 1}`} />
-                  <button type="button" className="btn btn-plain btn-xs"
+                  <button type="button" className="btn btn-sm btn-soft"
                     onClick={() => { setF((p) => ({ ...p, gallery: p.gallery.filter((u) => u !== src) })); setSaved(false); }}>
                     Remove
                   </button>
@@ -404,8 +404,8 @@ export default function AdminProgrammeEdit({ past = false }: { past?: boolean })
       {uploading && <div className="alert alert-info" role="status" style={{ marginTop: "1.4rem" }}>{uploading}</div>}
       {error && <div className="alert alert-error" role="alert" style={{ marginTop: "1.4rem" }}>{error}</div>}
       <div className="row" style={{ marginTop: "1.4rem" }}>
-        <button className="btn btn-primary" disabled={busy || Boolean(uploading)}>{busy ? "Saving…" : past ? "Add event" : isNew ? "Create event" : "Save changes"}</button>
-        {!isNew && <button type="button" className="btn btn-danger btn-sm" onClick={remove}>Delete</button>}
+        <button className="btn btn-lg btn-primary" disabled={busy || Boolean(uploading)}>{busy ? "Saving…" : past ? "Add event" : isNew ? "Create event" : "Save changes"}</button>
+        {!isNew && <button type="button" className="btn btn-md btn-danger" onClick={remove}>Delete</button>}
       </div>
     </form>
   );

@@ -64,13 +64,11 @@ export default function Footer() {
 
         <div className="footer__bottom">
           <span>© {new Date().getFullYear()} Schools of Branding. All rights reserved.</span>
-          {PAGES_ON && (
-            <span className="footer__legal">
-              <Link to="/terms">Terms</Link>
-              <Link to="/privacy">Privacy</Link>
-              <Link to="/refunds">Refunds</Link>
-            </span>
-          )}
+          <span className="footer__legal">
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/terms">Terms</Link>
+            {PAGES_ON && <Link to="/refunds">Refunds</Link>}
+          </span>
         </div>
       </div>
     </footer>

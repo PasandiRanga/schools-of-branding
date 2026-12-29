@@ -1,8 +1,8 @@
-import { isDay } from "../../server/callfields";
+import { isDay, readLink } from "../../server/callfields";
 import { isEmail, isPhone } from "../../server/contact";
 
 /** Something a column can be imported as. `max` is the latest day a date can have. */
-export type Target = { id: string; label: string; kind: "name" | "phone" | "email" | "text" | "long" | "money" | "number" | "date" | "yesno" | "interest" | "select"; options?: string[]; max?: string };
+export type Target = { id: string; label: string; kind: "name" | "phone" | "email" | "text" | "long" | "money" | "number" | "date" | "time" | "link" | "yesno" | "interest" | "select"; options?: string[]; max?: string };
 export type Sheet = { name: string; rows: string[][] };
 export type Row = { line: number; values: Record<string, string> };
 export type Remark = { line: number; who: string; why: string };
@@ -132,6 +132,16 @@ function readDay(v: string): string | null {
   const out = `${y.length === 2 ? `20${y}` : y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return isDay(out) ? out : null;
 }
+/** 14:30, 2.30 pm or 2pm, or the part of a day that Excel stores. */
+function readTime(v: string): string | null {
+  const s = v.trim().toLowerCase().replace(/\./g, (_, i: number, all: string) => (/\d/.test(all[i - 1] ?? "") && /\d/.test(all[i + 1] ?? "") ? ":" : ""));
+  if (/^0?\.\d+$/.test(v.trim())) { const n = Math.round(Number(v) * 1440) % 1440; return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`; }
+  const x = s.match(/^(\d{1,2})(?::(\d\d))?(?::\d\d)?\s*(am|pm)?$/);
+  if (!x || (!x[2] && !x[3])) return null;
+  let h = Number(x[1]);
+  if (x[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (x[3] === "pm" ? 12 : 0); }
+  return h < 24 && Number(x[2] ?? 0) < 60 ? `${String(h).padStart(2, "0")}:${x[2] ?? "00"}` : null;
+}
 const YES = ["yes", "y", "true", "1", "added", "done", "joined", "ok", "✓", "✔", "ඔව්", "ஆம்"];
 const NO = ["no", "n", "false", "0", "not added", "not yet", "not joined", "නැත", "නෑ", "இல்லை"];
 const NOTHING = ["-", "–", "n/a", "na", "nil", "not set", "not called yet"];
@@ -147,6 +157,8 @@ function read(t: Target, raw: string): string | null {
     case "money": { const n = MONEY(s); return n && Number.isFinite(Number(n)) && Number(n) >= 0 && Number(n) <= 9_999_999 ? n : null; }
     case "number": { const n = s.replace(/,/g, ""); return n && Number.isFinite(Number(n)) ? n : null; }
     case "date": { const d = readDay(s); return d && (!t.max || d <= t.max) ? d : null; }
+    case "time": return readTime(s);
+    case "link": return readLink(s);
     case "yesno": return YES.includes(low) ? "yes" : NO.includes(low) ? "no" : null;
     case "interest": return YES.includes(low) || /^int(e)?rested$/.test(low) ? "yes" : NO.includes(low) || /^(not |un)int(e)?rested$/.test(low) ? "no" : null;
     case "select": return t.options?.find((o) => plain(o) === plain(s) && plain(s)) ?? t.options?.find((o) => o.toLowerCase() === low) ?? null;
