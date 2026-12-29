@@ -4,7 +4,7 @@ import { CalendarDays, Copy, Download, MapPin, Pencil, RefreshCw, Reply as Reply
 import { mapEmbed, mapLink } from "../../server/maps";
 import { downloadCsv } from "../lib/csv";
 import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment, type Role, type User } from "./api";
-import { Bar, ErrorBox, Field, Password, Stat, useSession, useToast } from "./ui";
+import { Bar, ErrorBox, Field, Password, Stat, useBase, useSession, useToast } from "./ui";
 import { ScanButton, useEvent, useEvents } from "./Shell";
 
 export const EventState = ({ e }: { e: Ev }) => {
@@ -15,6 +15,7 @@ export const EventState = ({ e }: { e: Ev }) => {
 export function MyEvents() {
   const { events, error } = useEvents();
   const role = useSession().me!.user!.role;
+  const base = useBase();
   const admin = role === "admin";
   // Kept in the address bar, so going back from an event returns to the same tab.
   const [params, setParams] = useSearchParams();
@@ -40,7 +41,7 @@ export function MyEvents() {
       ) : (
         <div className="ev-cards">
           {list.map((e) => (
-            <Link key={e.id} to={`/admin/e/${e.id}${admin ? "" : role === "staff" ? "/scan" : "/guests"}`} className="ev-card">
+            <Link key={e.id} to={`${base}/e/${e.id}${admin ? "" : role === "staff" ? "/scan" : "/guests"}`} className="ev-card">
               <div className="ev-card__img">{e.image_id && <img src={imageUrl(e.image_id)} alt="" loading="lazy" />}</div>
               <div><h2>{e.title}</h2><p><CalendarDays size={15} /> {whenOf(e)}</p>{placeOf(e) && <p><MapPin size={15} /> <span>{placeOf(e)}</span></p>}
                 <div className="ev-card__n"><span><b>{e.guests}{e.capacity ? ` / ${e.capacity}` : ""}</b> guests{e.checked_in ? <> · <b>{e.checked_in}</b> checked in</> : null}</span><EventState e={e} /></div></div>

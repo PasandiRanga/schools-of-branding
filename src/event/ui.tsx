@@ -22,6 +22,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <Session.Provider value={{ me, error, reload }}>{children}</Session.Provider>;
 }
 export const useSession = () => useContext(Session);
+/** Where this person's pages live. Team members have /team, with the same pages they could always open. */
+export const useBase = () => (useSession().me?.user?.role === "member" ? "/team" : "/admin");
 
 /* ---- small messages at the bottom ---- */
 const ToastCtx = createContext<(text: string, bad?: boolean) => void>(() => {});

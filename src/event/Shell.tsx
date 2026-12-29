@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, CalendarDays, ExternalLink, Inbox, LayoutGrid, LogOut, Menu, Plus, ScanLine, UserCog, Users, UsersRound, Wallet, X } from "lucide-react";
 import { api, type Ev } from "./api";
-import { useSession } from "./ui";
+import { useBase, useSession } from "./ui";
 
 type Data = { events: Ev[] | null; error: string | null; reload: () => Promise<void> };
 const Events = createContext<Data>(null!);
@@ -13,11 +13,12 @@ export const useEvent = () => {
   return useEvents().events?.find((e) => e.id === id) ?? null;
 };
 
-export const ScanButton = ({ ev }: { ev: Ev }) => <Link className="btn btn-accent btn-sm" to={`/admin/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link>;
+export const ScanButton = ({ ev }: { ev: Ev }) => <Link className="btn btn-accent btn-sm" to={`${useBase()}/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link>;
 
 export function Guard() {
   const { me, error } = useSession();
   const loc = useLocation();
+  const base = useBase();
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const uid = me?.user?.id;
@@ -27,6 +28,8 @@ export function Guard() {
   useEffect(() => { if (uid) reload(); }, [uid, reload]);
   if (!me) return <p className="ev-wait">{error ?? "Loading…"}</p>;
   if (!me.user) return <Navigate to={me.needsSetup ? "/setup" : `/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  // An old bookmark, or a role that has changed: open the same page at the right address.
+  if (loc.pathname.split("/")[1] !== base.slice(1)) return <Navigate to={loc.pathname.replace(/^\/[^/]+/, base) + loc.search} replace />;
   return <Events.Provider value={{ events, error: err, reload }}><Outlet /></Events.Provider>;
 }
 
@@ -39,6 +42,7 @@ export function Shell() {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   const admin = me!.user!.role === "admin";
+  const base = useBase();
   const door = me!.user!.role === "staff";
   const ev = events?.find((e) => e.id === id);
   const page = pathname.split("/")[4];
@@ -49,26 +53,26 @@ export function Shell() {
   return (
     <div className="ev">
       <aside className={`ev-side ${open ? "is-open" : ""}`}>
-        <Link to="/admin" className="ev-side__logo"><img src="/brand/logo-white.png" alt="Schools of Branding" /><small>Event desk</small></Link>
+        <Link to={base} className="ev-side__logo"><img src="/brand/logo-white.png" alt="Schools of Branding" /><small>Event desk</small></Link>
         {!door && ev && (
           <nav aria-label="This event">
             <h2>This event</h2>
-            <select value={ev.id} aria-label="Switch event" onChange={(e) => navigate(`/admin/e/${e.target.value}${page && page !== "edit" ? `/${page}` : admin ? "" : "/guests"}`)}>
+            <select value={ev.id} aria-label="Switch event" onChange={(e) => navigate(`${base}/e/${e.target.value}${page && page !== "edit" ? `/${page}` : admin ? "" : "/guests"}`)}>
               {events!.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
-            {admin && L(`/admin/e/${ev.id}`, LayoutGrid, "Command center", true)}
-            {L(`/admin/e/${ev.id}/guests`, Users, "Guests", false, ev.guests)}
-            {L(`/admin/e/${ev.id}/check-in`, ScanLine, "Check in")}
-            {admin && L(`/admin/e/${ev.id}/payments`, Wallet, "Payments")}
+            {admin && L(`${base}/e/${ev.id}`, LayoutGrid, "Command center", true)}
+            {L(`${base}/e/${ev.id}/guests`, Users, "Guests", false, ev.guests)}
+            {L(`${base}/e/${ev.id}/check-in`, ScanLine, "Check in")}
+            {admin && L(`${base}/e/${ev.id}/payments`, Wallet, "Payments")}
           </nav>
         )}
         <nav aria-label="Manage">
           <h2>Manage</h2>
-          {L("/admin", CalendarDays, "My events", true, events?.length)}
+          {L(base, CalendarDays, "My events", true, events?.length)}
           {admin && L("/admin/programmes", BookOpen, "Programmes")}
           {admin && L("/admin/messages", Inbox, "Messages")}
           {admin && L("/admin/team", UsersRound, "Team")}
-          {L("/admin/profile", UserCog, "Profile")}
+          {L(`${base}/profile`, UserCog, "Profile")}
         </nav>
         <div className="ev-side__foot">
           <Link to="/"><ExternalLink size={18} />View website</Link>
@@ -81,7 +85,7 @@ export function Shell() {
           <button className="ev-icon ev-burger" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X /> : <Menu />}</button>
           <strong>{ev?.title ?? ""}</strong>
           {admin && <Link to="/admin/new" className="btn btn-primary btn-sm" aria-label="New event"><Plus size={17} /> <span>New event</span></Link>}
-          <Link to="/admin/profile" className="ev-me" title={me!.user!.name}>{me!.user!.name.slice(0, 1).toUpperCase()}</Link>
+          <Link to={`${base}/profile`} className="ev-me" title={me!.user!.name}>{me!.user!.name.slice(0, 1).toUpperCase()}</Link>
         </header>
         <main className="ev-page">
           {me!.localDb && <div className="alert alert-warn">Practice mode: Neon isn't connected yet, so everything here is saved only on this computer.</div>}
@@ -96,5 +100,6 @@ export function TeamOnly() {
   return useSession().me!.user!.role === "staff" ? <Navigate to="/admin" replace /> : <Outlet />;
 }
 export function AdminOnly() {
-  return useSession().me!.user!.role === "admin" ? <Outlet /> : <Navigate to="/admin" replace />;
+  const base = useBase();
+  return useSession().me!.user!.role === "admin" ? <Outlet /> : <Navigate to={base} replace />;
 }

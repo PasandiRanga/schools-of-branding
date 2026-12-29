@@ -12,7 +12,7 @@ const OldSite = PAGES_ON ? lazy(() => import("./OldSite")) : null;
 
 export default function App() {
   const { pathname } = useLocation();
-  if (/^\/(admin|login|setup|forgot|join|pass)(\/|$)/.test(pathname)) return <Suspense fallback={null}><Desk /></Suspense>;
+  if (/^\/(admin|team|login|setup|forgot|join|pass)(\/|$)/.test(pathname)) return <Suspense fallback={null}><Desk /></Suspense>;
   return (
     <Routes>
       <Route element={<Layout />}>
