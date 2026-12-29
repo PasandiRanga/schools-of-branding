@@ -14,10 +14,10 @@ export default function Pricing() {
         highlight="your people"
         sub="For schools, universities, companies and communities who want to host a Schools of Branding session. Tell us what you need and we'll send you a quote."
       >
-        <Link to="/contact?topic=Hosting%20a%20session#message-form" className="btn btn-primary">
+        <Link to="/contact?topic=Hosting%20a%20session#message-form" className="btn btn-lg btn-primary">
           Invite us
         </Link>
-        <Link to="/programmes#upcoming" className="btn btn-ghost">
+        <Link to="/programmes#upcoming" className="btn btn-lg btn-outline">
           Join a session instead
         </Link>
       </PageHeader>

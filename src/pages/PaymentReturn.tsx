@@ -44,7 +44,7 @@ export default function PaymentReturn() {
               shortly. If the payment didn't go through, you can try again from the booking.
             </p>
             {booking && (
-              <Link className="btn btn-primary btn-sm" style={{ marginTop: "1rem" }} to={`/bookings/${booking.id}`}>
+              <Link className="btn btn-md btn-primary" style={{ marginTop: "1rem" }} to={`/bookings/${booking.id}`}>
                 Open booking
               </Link>
             )}

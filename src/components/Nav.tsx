@@ -48,7 +48,7 @@ export default function Nav() {
         </nav>
 
         <div className="nav__actions">
-          {button("btn-primary btn-sm")}
+          {button("btn-lg btn-primary")}
           <button
             className="nav__toggle"
             aria-label="Toggle menu"
@@ -62,7 +62,7 @@ export default function Nav() {
 
       <div className={`nav__mobile ${open ? "open" : ""}`}>
         {links}
-        {button("btn-primary")}
+        {button("btn-lg btn-primary")}
       </div>
     </header>
   );

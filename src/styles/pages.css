@@ -80,7 +80,7 @@
 .progrow__icon {
   width: 54px;
   height: 54px;
-  border-radius: 15px;
+  border-radius: var(--r-sm);
   background: var(--card);
   display: grid;
   place-items: center;
@@ -101,7 +101,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink);
   background: rgba(255, 255, 255, 0.75);
@@ -113,7 +113,7 @@
   color: var(--blue-ink);
 }
 .progrow__body > p {
-  font-size: 1.02rem;
+  font-size: var(--text-base);
 }
 .progrow__outcomes {
   display: grid;
@@ -125,7 +125,7 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  font-size: 0.96rem;
+  font-size: var(--text-md);
 }
 .progrow__outcomes li svg {
   color: var(--blue);
@@ -170,7 +170,7 @@
 .contact-method__icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--r-sm);
   background: var(--blue-100);
   color: var(--blue-ink);
   display: grid;
@@ -184,18 +184,18 @@
 .contact-method b {
   display: block;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 .contact-method span {
   display: block;
   color: var(--blue-ink);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
 }
 .contact-method small {
   display: block;
   color: var(--ink-faint);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   margin-top: 0.15rem;
 }
 
@@ -207,42 +207,8 @@
   box-shadow: var(--shadow-md);
 }
 .contact__form h3 {
-  font-size: 1.4rem;
+  font-size: var(--text-2xl);
   margin-bottom: 1.3rem;
-}
-.field {
-  display: block;
-  margin-bottom: 1.1rem;
-}
-.field label {
-  display: block;
-  font-weight: 600;
-  font-size: 0.92rem;
-  color: var(--ink);
-  margin-bottom: 0.4rem;
-}
-.field input,
-.field select,
-.field textarea {
-  width: 100%;
-  font: inherit;
-  font-size: 1rem;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1.5px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 0.8rem 0.95rem;
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
-}
-.field textarea {
-  resize: vertical;
-}
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
-  outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(27, 117, 188, 0.15);
 }
 .contact__form .btn {
   width: 100%;
@@ -250,7 +216,7 @@
 }
 .contact__note {
   margin-top: 0.9rem;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   color: var(--ink-faint);
   text-align: center;
 }

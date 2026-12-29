@@ -37,7 +37,7 @@ export default function ResetPassword() {
         ) : done ? (
           <>
             <div className="alert alert-ok">Password updated.</div>
-            <Link className="btn btn-primary" to="/account">Go to my account</Link>
+            <Link className="btn btn-lg btn-primary" to="/account">Go to my account</Link>
           </>
         ) : (
           <form onSubmit={onSubmit}>
@@ -46,7 +46,7 @@ export default function ResetPassword() {
               <label htmlFor="pw">New password</label>
               <input id="pw" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
-            <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
+            <button className="btn btn-lg btn-primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
           </form>
         )}
       </div>

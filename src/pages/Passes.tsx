@@ -18,7 +18,7 @@ export default function Passes() {
           <h1 className="app-title">My passes</h1>
           <p className="app-sub">Your entry passes for the programmes you've joined. Show the QR code at the door.</p>
         </div>
-        <Link to="/account" className="btn btn-plain btn-sm">My account</Link>
+        <Link to="/account" className="btn btn-md btn-soft">My account</Link>
       </div>
 
       {waiting.map((r) => (
@@ -36,7 +36,7 @@ export default function Passes() {
       ) : valid.length === 0 ? (
         <div className="empty">
           <p>You have no passes for upcoming programmes.</p>
-          <Link to="/programmes#upcoming" className="btn btn-primary btn-sm" style={{ marginTop: "1rem" }}>Find a programme</Link>
+          <Link to="/programmes#upcoming" className="btn btn-md btn-primary" style={{ marginTop: "1rem" }}>Find a programme</Link>
         </div>
       ) : (
         <div className="pass-list">{valid.map((r) => <PassCard key={r.id} r={r} />)}</div>

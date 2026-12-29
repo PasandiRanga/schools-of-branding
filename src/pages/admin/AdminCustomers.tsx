@@ -73,10 +73,10 @@ export default function AdminCustomers() {
           <p className="app-sub">{formatDateTime(event.starts_at)} · {formatLKR(event.price_lkr)}</p>
         </div>
         <div className="row">
-          <button className="btn btn-primary btn-sm" onClick={() => { setMsg(null); setEditing("new"); }}><UserPlus size={16} /> Add customer</button>
-          <Link className="btn btn-plain btn-sm" to={`/admin/programmes/${id}`}>Edit event</Link>
-          <button className="btn btn-plain btn-sm" onClick={exportCsv} disabled={!shown.length}><Download size={16} /> Export CSV</button>
-          {ONLINE_BOOKING && <Link className="btn btn-plain btn-sm" to={`/admin/programmes/${id}/attendees`}>Online bookings</Link>}
+          <button className="btn btn-md btn-primary" onClick={() => { setMsg(null); setEditing("new"); }}><UserPlus size={16} /> Add customer</button>
+          <Link className="btn btn-md btn-soft" to={`/admin/programmes/${id}`}>Edit event</Link>
+          <button className="btn btn-md btn-soft" onClick={exportCsv} disabled={!shown.length}><Download size={16} /> Export CSV</button>
+          {ONLINE_BOOKING && <Link className="btn btn-md btn-soft" to={`/admin/programmes/${id}/attendees`}>Online bookings</Link>}
         </div>
       </div>
 
@@ -143,12 +143,12 @@ export default function AdminCustomers() {
                     <div className="row">
                       {r.status === "active" ? (
                         <>
-                          <Link className="btn btn-primary btn-xs" to={`/pass/${r.pass_code}`}>QR pass</Link>
-                          <button className="btn btn-plain btn-xs" onClick={() => { setMsg(null); setEditing(r); }}>Edit</button>
-                          <button className="btn btn-plain btn-xs" onClick={() => setStatus(r, "cancelled")}>Cancel</button>
+                          <Link className="btn btn-sm btn-primary" to={`/pass/${r.pass_code}`}>QR pass</Link>
+                          <button className="btn btn-sm btn-soft" onClick={() => { setMsg(null); setEditing(r); }}>Edit</button>
+                          <button className="btn btn-sm btn-soft" onClick={() => setStatus(r, "cancelled")}>Cancel</button>
                         </>
                       ) : (
-                        <button className="btn btn-plain btn-xs" onClick={() => setStatus(r, "active")}>Restore</button>
+                        <button className="btn btn-sm btn-soft" onClick={() => setStatus(r, "active")}>Restore</button>
                       )}
                     </div>
                   </td>
@@ -266,8 +266,8 @@ function CustomerForm({ event, rows, row, onClose, onSaved }: {
       <div className="field"><label htmlFor="c-notes">Notes (optional)</label><textarea id="c-notes" rows={2} maxLength={1000} value={f.notes} onChange={set("notes")} /></div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="row">
-        <button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving…" : row ? "Save changes" : "Save and create QR pass"}</button>
-        <button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Close</button>
+        <button className="btn btn-md btn-primary" disabled={busy}>{busy ? "Saving…" : row ? "Save changes" : "Save and create QR pass"}</button>
+        <button type="button" className="btn btn-md btn-soft" onClick={onClose}>Close</button>
       </div>
     </form>
   );

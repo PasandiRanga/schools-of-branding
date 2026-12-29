@@ -13,10 +13,10 @@ export default function About() {
         highlight="real founders"
         sub="Schools of Branding is an institute built on practical workshops, teaching budding entrepreneurs the craft of building brands people remember."
       >
-        <Link to="/programmes" className="btn btn-primary">
+        <Link to="/programmes" className="btn btn-lg btn-primary">
           Explore programmes
         </Link>
-        <Link to="/mentors" className="btn btn-ghost">
+        <Link to="/mentors" className="btn btn-lg btn-outline">
           Meet the mentors
         </Link>
       </PageHeader>

@@ -114,12 +114,12 @@ function Scanner({ ev }: { ev: Ev }) {
     <div className="ev-scan">
       <header><div><b>{ev.title}</b><span>{live.filter((g) => g.checked_in_at).length} of {live.length} checked in</span></div>
         {offline && <em><WifiOff size={15} /> Offline{waiting.length ? `, ${waiting.length} to sync` : ""}</em>}
-        <button className="ev-icon" aria-label="Close scanner" onClick={() => navigate(door ? base : `${base}/e/${ev.id}/check-in`)}><X size={24} /></button></header>
+        <button className="icon-btn" aria-label="Close scanner" onClick={() => navigate(door ? base : `${base}/e/${ev.id}/check-in`)}><X size={24} /></button></header>
       <CameraView paused={busy || Boolean(result) || walkin} onCode={onScan} />
       <div className="ev-scan__foot">
         {found.length > 0 && <div className="ev-found">{found.map((g) => (
           <button key={g.id} type="button" disabled={busy} onClick={() => check({ guestId: g.id })}><span><b>{g.name}</b><small>No. {num(g.number)} · {payState(g)[0]}{due(g) > 0 ? `, ${lkr(due(g))} due` : ""}</small></span><em>{g.checked_in_at ? "Checked in" : "Check in"}</em></button>))}</div>}
-        <form onSubmit={submit}><input aria-label="Code, register number or name" placeholder="Or enter a code, number or name" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn btn-primary" disabled={busy || !text.trim()}>Check in</button></form>
+        <form onSubmit={submit}><input aria-label="Code, register number or name" placeholder="Or enter a code, number or name" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn btn-lg btn-primary" disabled={busy || !text.trim()}>Check in</button></form>
         <button className="ev-walkin" onClick={() => (doorDay(ev) === "open" ? setWalkin(true) : setResult({ verdict: "not_today" }))}><UserPlus size={18} /> Add a walk in</button>
       </div>
       {result && <Result r={result} ev={ev} onNext={() => setResult(null)} onPaid={(g) => { setResult({ ...result, guest: g }); setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x))); }} />}
@@ -161,9 +161,9 @@ function Result({ r, ev, onNext, onPaid }: { r: Verdict; ev: Ev; onNext: () => v
             {g.price > 0 && <p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p>}
             {owed > 0 && r.verdict !== "pending" && <form className="ev-payform" onSubmit={pay}><ErrorBox text={error} />
               <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-              <MethodField value={method} onChange={setMethod} /><button className="btn btn-accent btn-sm" disabled={busy}>Record payment</button></form>}
+              <MethodField value={method} onChange={setMethod} /><button className="btn btn-md btn-accent" disabled={busy}>Record payment</button></form>}
           </div>)}
-        <button ref={next} className="btn btn-plain ev-next" onClick={onNext}>{early ? "Close" : "Next guest"}</button>
+        <button ref={next} className="btn btn-xl btn-soft ev-next" onClick={onNext}>{early ? "Close" : "Next guest"}</button>
       </div>
     </div>
   );
@@ -191,7 +191,7 @@ function Walkin({ ev, onClose, onAdded }: { ev: Ev; onClose: () => void; onAdded
         <div className="field-row"><Field label="Phone (optional)"><input name="phone" type="tel" maxLength={25} autoComplete="off" /></Field><Field label="Email (optional)"><input name="email" type="email" autoComplete="off" /></Field></div>
         {ev.price > 0 && <div className="field-row"><Field label="Amount received (LKR)" hint={`Price ${lkr(ev.price)}`}><input type="number" min={0} max={ev.price} step="0.01" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} /></Field><MethodField value={method} onChange={setMethod} /></div>}
         <ErrorBox text={error} />
-        <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy}>{full ? "Add anyway" : "Add and check in"}</button></div>
+        <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" onClick={onClose}>Cancel</button><button className="btn btn-md btn-primary" disabled={busy}>{full ? "Add anyway" : "Add and check in"}</button></div>
       </form>
     </Modal>
   );
@@ -250,7 +250,7 @@ function CameraView({ onCode, paused }: { onCode: (t: string) => void; paused: b
   return (
     <div className="ev-cam">
       <video ref={video} playsInline muted aria-label="Camera view" hidden={Boolean(error)} />
-      {error ? <div className="ev-cam__off"><Camera size={34} /><p>{error}</p><button className="btn btn-plain btn-sm" onClick={() => setRetry(retry + 1)}>Try the camera again</button></div> : <div className="ev-cam__frame" aria-hidden="true"><i /><i /><i /><i /></div>}
+      {error ? <div className="ev-cam__off"><Camera size={34} /><p>{error}</p><button className="btn btn-md btn-soft" onClick={() => setRetry(retry + 1)}>Try the camera again</button></div> : <div className="ev-cam__frame" aria-hidden="true"><i /><i /><i /><i /></div>}
       {light !== null && !error && <button className="ev-cam__torch" onClick={torch} aria-pressed={light}><Flashlight size={20} /> Light</button>}
     </div>
   );

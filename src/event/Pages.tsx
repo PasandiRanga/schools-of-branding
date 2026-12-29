@@ -36,8 +36,8 @@ export function MyEvents() {
       </div>
       {!list.length ? (
         <div className="ev-empty"><CalendarDays /><b>{{ next: "No upcoming events", past: "No past events", cancelled: "No cancelled events" }[tab]}</b>
-          {admin && tab === "next" && <><p>Create an event, then add the people who call you.</p><Link className="btn btn-primary btn-sm" to="/admin/new">New event</Link></>}
-          {admin && tab === "past" && <><p>Add events you have already held. They appear under "Past events" on the home page.</p><Link className="btn btn-primary btn-sm" to="/admin/new">Add a past event</Link></>}</div>
+          {admin && tab === "next" && <><p>Create an event, then add the people who call you.</p><Link className="btn btn-md btn-primary" to="/admin/new">New event</Link></>}
+          {admin && tab === "past" && <><p>Add events you have already held. They appear under "Past events" on the home page.</p><Link className="btn btn-md btn-primary" to="/admin/new">Add a past event</Link></>}</div>
       ) : (
         <div className="ev-cards">
           {list.map((e) => (
@@ -76,9 +76,9 @@ export function CommandCenter() {
           <p><CalendarDays size={17} /> {whenOf(ev)}</p>
           {placeOf(ev) && <p><MapPin size={17} /> <span>{placeOf(ev)}{mapLink(ev) && <> <a href={mapLink(ev)!} target="_blank" rel="noreferrer">Open in Google Maps</a></>}</span></p>}
           <div className="row">
-            <Link to={`/admin/e/${ev.id}/guests?add=1`} className="btn btn-primary btn-sm"><UserPlus size={17} /> Add guest</Link>
+            <Link to={`/admin/e/${ev.id}/guests?add=1`} className="btn btn-md btn-primary"><UserPlus size={17} /> Add guest</Link>
             <ScanButton ev={ev} />
-            <Link to={`/admin/e/${ev.id}/edit`} className="btn btn-plain btn-sm"><Pencil size={16} /> Edit event</Link>
+            <Link to={`/admin/e/${ev.id}/edit`} className="btn btn-md btn-soft"><Pencil size={16} /> Edit event</Link>
           </div>
         </div>
       </div>
@@ -119,7 +119,7 @@ export function Payments() {
   return (
     <>
       <div className="ev-head"><div><h1>Payments</h1><p>{ev.title}</p></div>
-        <button className="btn btn-plain btn-sm" disabled={!list.length} onClick={() => downloadCsv("payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by"],
+        <button className="btn btn-md btn-soft" disabled={!list.length} onClick={() => downloadCsv("payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by"],
           ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by])])}><Download size={16} /> Export</button></div>
       <div className="ev-stats">
         <Stat label="Collected" value={lkr(total)} />
@@ -144,7 +144,7 @@ export function LinkBox({ url, note }: { url: string; note: string }) {
   return (
     <div className="alert alert-info ev-link"><p>{note}</p>
       <div className="row"><input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link" />
-        <button type="button" className="btn btn-primary btn-xs" onClick={() => navigator.clipboard.writeText(url).then(() => toast("Link copied"), () => toast("Select the link and copy it", true))}><Copy size={15} /> Copy</button></div></div>
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => navigator.clipboard.writeText(url).then(() => toast("Link copied"), () => toast("Select the link and copy it", true))}><Copy size={15} /> Copy</button></div></div>
   );
 }
 
@@ -189,7 +189,7 @@ export function Team() {
       <form className="ev-panel" onSubmit={add}><h2>Add someone</h2><ErrorBox text={error} />
         <fieldset className="ev-roles"><legend>What can they do?</legend>
           {ROLES.map(([k, title, about]) => <label key={k}><input type="radio" name="role" checked={role === k} onChange={() => setRole(k)} /><span><b>{title}</b><small>{about}</small></span></label>)}</fieldset>
-        <div className="row ev-inline"><input type="email" required placeholder="name@email.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Sending…" : "Send invite"}</button></div>
+        <div className="row ev-inline"><input type="email" required placeholder="name@email.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-md btn-primary" disabled={busy}>{busy ? "Sending…" : "Send invite"}</button></div>
         {link && <LinkBox {...link} />}</form>
       {d && ([["admin", "Admins"], ["member", "Team members"], ["staff", "Door staff"]] as const).map(([k, title]) => {
         const people = d.people.filter((p) => p.role === k);
@@ -234,7 +234,7 @@ export function Profile() {
         <h2>Change password</h2><p className="muted small">Leave these empty to keep your password. Changing it logs out your other devices.</p>
         <Field label="Current password"><Password name="password" autoComplete="current-password" /></Field>
         <Field label="New password" hint="At least 10 characters."><Password name="newPassword" autoComplete="new-password" minLength={10} /></Field>
-        <button className="btn btn-primary btn-sm">Save</button></form></div>
+        <button className="btn btn-md btn-primary">Save</button></form></div>
   );
 }
 
@@ -261,18 +261,18 @@ export function Messages() {
   useEffect(() => { load(); if (mail) check(); }, []);
   return (
     <div className="ev-narrow"><div className="ev-head"><div><h1>Messages</h1><p>From the contact form on the home page.</p></div>
-      {mail && <button className="btn btn-plain btn-sm" disabled={checking} onClick={() => { load(); check(); }}><RefreshCw size={16} /> {checking ? "Checking…" : "Check for replies"}</button>}</div>
+      {mail && <button className="btn btn-md btn-soft" disabled={checking} onClick={() => { load(); check(); }}><RefreshCw size={16} /> {checking ? "Checking…" : "Check for replies"}</button>}</div>
       {note && <p className="muted small">{note}</p>}
       {list && <ErrorBox text={error} />}
       {!list ? <p className="muted">{error ?? "Loading…"}</p> : !list.length ? <div className="ev-empty"><b>No messages yet</b></div> : list.map((m) => (
         <div key={m.id} className={`ev-panel ${m.done && open !== m.id ? "is-done" : ""}`}>
           <div className="ev-line"><span><b>{m.name}</b><small>{dayOf(m.created_at)}, {timeOf(m.created_at)}</small></span>
-            <button className="btn btn-plain btn-xs" onClick={() => api("POST", `/messages/${m.id}/done`, { done: !m.done }).then(load, (e) => setError(e.message))}>{m.done ? "Reopen" : "Mark done"}</button></div>
+            <button className="btn btn-sm btn-soft" onClick={() => api("POST", `/messages/${m.id}/done`, { done: !m.done }).then(load, (e) => setError(e.message))}>{m.done ? "Reopen" : "Mark done"}</button></div>
           <p className="ev-pre">{m.message}</p>
           <p className="small"><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <> · <a href={`tel:${m.phone.replace(/[^+\d]/g, "")}`}>{m.phone}</a></>}</p>
           {m.replies.map((r) => <div key={r.id} className={`ev-reply ${r.inbound ? "is-in" : ""}`}><small>{r.by}{r.inbound && r.from && r.from !== m.email.toLowerCase() ? ` (${r.from})` : ""} replied, {dayOf(r.at)}, {timeOf(r.at)}</small><p className="ev-pre">{r.body}</p></div>)}
           {open === m.id ? <Reply m={m} onClose={() => setOpen(null)} onSent={() => { setOpen(null); load(); }} />
-            : mail && <button className="btn btn-primary btn-sm ev-reply__go" onClick={() => setOpen(m.id)}><ReplyIcon size={16} /> {m.replies.length ? "Reply again" : "Reply"}</button>}
+            : mail && <button className="btn btn-md btn-primary ev-reply__go" onClick={() => setOpen(m.id)}><ReplyIcon size={16} /> {m.replies.length ? "Reply again" : "Reply"}</button>}
         </div>))}
     </div>
   );
@@ -298,8 +298,8 @@ function Reply({ m, onClose, onSent }: { m: Message; onClose: () => void; onSent
       <Field label={`Reply to ${m.email}`}><textarea autoFocus rows={6} maxLength={5000} value={text} disabled={busy} onChange={(e) => setText(e.target.value)}
         onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)} /></Field>
       <ErrorBox text={error} />
-      <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary btn-sm" disabled={busy || !text.trim() || text.trim() === start.trim()}>{busy ? "Sending…" : "Send reply"}</button></div>
+      <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="btn btn-md btn-primary" disabled={busy || !text.trim() || text.trim() === start.trim()}>{busy ? "Sending…" : "Send reply"}</button></div>
     </form>
   );
 }

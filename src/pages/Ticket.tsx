@@ -154,16 +154,16 @@ export default function Ticket() {
 
           <div className="row" style={{ marginTop: "1rem", justifyContent: "center" }}>
             {isAdmin && row.status === "confirmed" && (
-              <button className="btn btn-accent btn-sm" onClick={checkIn} disabled={busy}>
+              <button className="btn btn-md btn-accent" onClick={checkIn} disabled={busy}>
                 {row.checked_in_at ? "Check in again" : "Check in"}
               </button>
             )}
             {(isOwner || isAdmin) && row.status === "confirmed" && (
-              <button className="btn btn-plain btn-sm" onClick={resend} disabled={busy}>Email pass</button>
+              <button className="btn btn-md btn-soft" onClick={resend} disabled={busy}>Email pass</button>
             )}
-            {isOwner && <Link className="btn btn-plain btn-sm" to="/passes">My passes</Link>}
+            {isOwner && <Link className="btn btn-md btn-soft" to="/passes">My passes</Link>}
             {isOwner && row.status === "confirmed" && row.payment_method === "free" && new Date(p.starts_at).getTime() > Date.now() && (
-              <button className="btn btn-plain btn-sm" onClick={cancelBooking} disabled={busy}>Can't make it? Cancel</button>
+              <button className="btn btn-md btn-soft" onClick={cancelBooking} disabled={busy}>Can't make it? Cancel</button>
             )}
           </div>
           {isOwner && row.status === "confirmed" && row.payment_method !== "free" && (

@@ -34,7 +34,7 @@ export default function MessageForm() {
       <CircleCheck size={52} />
       <h2>Thank you{sent.name && `, ${sent.name.trim().split(/\s+/)[0]}`}! Your message was sent.</h2>
       <p>We'll reply to {sent.email ? <b>{sent.email}</b> : "you"} soon.</p>
-      <button type="button" className="btn btn-ghost" onClick={() => setSent(null)}>Send another message</button>
+      <button type="button" className="btn btn-lg btn-outline" onClick={() => setSent(null)}>Send another message</button>
     </div>
   );
   return (
@@ -49,7 +49,7 @@ export default function MessageForm() {
       <Field label="Message"><textarea name="message" required rows={5} minLength={5} maxLength={3800} /></Field>
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px" }} />
       <ErrorBox text={error} />
-      <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Sending…" : "Send message"}</button>
+      <button className="btn btn-lg btn-primary btn-block" disabled={busy}>{busy ? "Sending…" : "Send message"}</button>
     </form>
   );
 }

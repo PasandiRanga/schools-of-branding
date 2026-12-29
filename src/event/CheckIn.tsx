@@ -25,7 +25,7 @@ function Page({ ev }: { ev: Ev }) {
   return (
     <>
       <div className="ev-head"><div><h1>Check in</h1><p>{ev.title}</p></div>
-        <div className="row">{me!.user!.role === "admin" && <button className="btn btn-plain btn-sm" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>}
+        <div className="row">{me!.user!.role === "admin" && <button className="btn btn-md btn-soft" disabled={!me!.mail || !guests.some((g) => g.email)} title={me!.mail ? undefined : "Connect Gmail first"} onClick={() => setSay(true)}><Megaphone size={17} /> Announcement</button>}
           <ScanButton ev={ev} /></div></div>
       <ErrorBox text={error} />
       <div className="ev-door">
@@ -66,7 +66,7 @@ function Staff({ ev }: { ev: Ev }) {
   return (
     <div className="ev-panel"><h2>Door staff</h2><p className="muted small">They scan from their own phone and see names and payments only, not phone numbers or the rest of your dashboard.</p>
       <ErrorBox text={error} />
-      <form className="row ev-inline" onSubmit={add}><input type="email" required aria-label="Staff email" placeholder="name@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-primary btn-sm">Add</button></form>
+      <form className="row ev-inline" onSubmit={add}><input type="email" required aria-label="Staff email" placeholder="name@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn btn-md btn-primary">Add</button></form>
       {link && <LinkBox {...link} />}
       {d?.staff.map((s) => <div key={s.id} className="ev-line"><span><b>{s.name}</b><small>{s.email}</small></span><button className="linklike small" onClick={() => drop(s.id)}>Remove</button></div>)}
       {d?.invites.map((s) => <div key={s.id} className="ev-line"><span><b>{s.email}</b><small>Invited, not accepted yet</small></span><button className="linklike small" onClick={() => drop(s.id)}>Cancel</button></div>)}
@@ -100,7 +100,7 @@ function Announce({ ev, guests, onClose }: { ev: Ev; guests: Guest[]; onClose: (
         <Field label="Send to"><select value={who} onChange={(e) => setWho(e.target.value as typeof who)}><option value="all">Everyone with an email</option><option value="out">Not arrived yet</option><option value="in">Checked in</option></select></Field>
         <Field label="Subject"><input name="subject" required maxLength={150} defaultValue={`Update: ${ev.title}`} /></Field>
         <Field label="Message"><textarea name="message" required rows={5} maxLength={5000} /></Field>
-        <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" disabled={at !== null} onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={at !== null || !to.length}>{at !== null ? `Sending ${at + 1} of ${to.length}…` : `Send to ${to.length}`}</button></div>
+        <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" disabled={at !== null} onClick={onClose}>Cancel</button><button className="btn btn-md btn-primary" disabled={at !== null || !to.length}>{at !== null ? `Sending ${at + 1} of ${to.length}…` : `Send to ${to.length}`}</button></div>
       </form>
     </Modal>
   );

@@ -40,7 +40,7 @@ export default function PastEvents() {
         </div>
         {!all && events.length > FIRST && (
           <div style={{ textAlign: "center", marginTop: "1.8rem" }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAll(true)}>
+            <button type="button" className="btn btn-lg btn-outline" onClick={() => setAll(true)}>
               Show all {events.length} events
             </button>
           </div>
@@ -82,7 +82,7 @@ function PastTile({ p }: { p: Programme }) {
           <span className="muted small row" style={{ gap: "0.35rem" }}>
             {p.gallery.length > 0 && <><Images size={16} /> {p.gallery.length} photo{p.gallery.length > 1 ? "s" : ""}</>}
           </span>
-          <span className="btn btn-ghost btn-sm">See the event</span>
+          <span className="btn btn-lg btn-outline">See the event</span>
         </div>
       </div>
     </Link>

@@ -21,8 +21,8 @@ export default function PublicPass() {
     <main className="ev-public">
       {error ? <div className="card"><h1>Pass not available</h1><p>{error}</p></div> : !file ? <p className="muted">Opening your pass…</p> : <>
         <img src={file.url} alt="Your entry pass with its QR code and register number" />
-        <button className="btn btn-primary" onClick={() => download(file.file, file.file.name)}><Download size={18} /> Save my pass</button>
-        {file.map && <a className="btn btn-plain" href={file.map} target="_blank" rel="noreferrer"><MapPin size={18} /> Get directions</a>}
+        <button className="btn btn-lg btn-primary" onClick={() => download(file.file, file.file.name)}><Download size={18} /> Save my pass</button>
+        {file.map && <a className="btn btn-lg btn-soft" href={file.map} target="_blank" rel="noreferrer"><MapPin size={18} /> Get directions</a>}
       </>}
     </main>
   );

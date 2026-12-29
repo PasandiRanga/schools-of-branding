@@ -138,15 +138,15 @@ function List({ ev }: { ev: Ev }) {
         <div className="row">
           {admin && <Export name={`${ev.title} guests`} sheet="Guests" columns={SHEET} disabled={!total}
             load={async () => (await api<Guest[]>("GET", `/events/${ev.id}/guests`)).filter((g) => !g.removed_at).sort((a, b) => a.number - b.number)} />}
-          <button className="btn btn-plain btn-sm" onClick={() => setImporting(true)}><Upload size={16} /> Import guests</button>
-          <button className="btn btn-primary btn-sm" onClick={() => setParams({ add: "1" })}><UserPlus size={17} /> Add guest</button>
+          <button className="btn btn-md btn-soft" onClick={() => setImporting(true)}><Upload size={16} /> Import guests</button>
+          <button className="btn btn-md btn-primary" onClick={() => setParams({ add: "1" })}><UserPlus size={17} /> Add guest</button>
         </div>
       </div>
       <ErrorBox text={error} />
       {sending ? (
-        <div className="alert alert-info ev-send"><span>Emailing passes, {sending.done} of {sending.total}. Keep this page open.</span><button className="btn btn-plain btn-xs" onClick={() => { stop.current = true; }}>Stop</button><Bar value={sending.done} max={sending.total} /></div>
+        <div className="alert alert-info ev-send"><span>Emailing passes, {sending.done} of {sending.total}. Keep this page open.</span><button className="btn btn-sm btn-soft" onClick={() => { stop.current = true; }}>Stop</button><Bar value={sending.done} max={sending.total} /></div>
       ) : unsent.length > 0 && me!.mail && ev.status !== "cancelled" ? (
-        <div className="alert alert-info ev-send"><span>{unsent.length} guest{unsent.length === 1 ? " hasn't" : "s haven't"} been emailed a pass yet.</span><button className="btn btn-primary btn-xs" onClick={sendAll}><Mail size={15} /> Email passes</button></div>
+        <div className="alert alert-info ev-send"><span>{unsent.length} guest{unsent.length === 1 ? " hasn't" : "s haven't"} been emailed a pass yet.</span><button className="btn btn-sm btn-primary" onClick={sendAll}><Mail size={15} /> Email passes</button></div>
       ) : null}
       {!me!.mail && <div className="alert alert-warn">Pass emails are off until Gmail is connected. You can still download passes and send them on WhatsApp.</div>}
       {!guests ? !error && <p className="muted">Loading…</p> : (
@@ -160,8 +160,8 @@ function List({ ev }: { ev: Ev }) {
           <label className="ev-search"><Search size={18} /><input type="search" placeholder="Search name, phone, code or number" aria-label="Search this list" value={find} onChange={(e) => setFind(e.target.value)} /></label>
           {!list.length ? (
             <div className="ev-empty"><Users /><b>{find || tab !== "all" ? "Nobody here" : "No guests yet"}</b>
-              {!find && tab === "all" && <><p>Add people as they call you, or import a list.</p><div className="row"><button className="btn btn-primary btn-sm" onClick={() => setParams({ add: "1" })}>Add a guest</button>
-                <button className="btn btn-plain btn-sm" onClick={() => setImporting(true)}>Import a guest list</button></div></>}</div>
+              {!find && tab === "all" && <><p>Add people as they call you, or import a list.</p><div className="row"><button className="btn btn-md btn-primary" onClick={() => setParams({ add: "1" })}>Add a guest</button>
+                <button className="btn btn-md btn-soft" onClick={() => setImporting(true)}>Import a guest list</button></div></>}</div>
           ) : (
             <div className="ev-table ev-guests"><table>
               <thead><tr><th>Guest</th><th>Payment</th><th>Contact</th><th>Door code</th><th>Pass</th><th>Checked in</th></tr></thead>
@@ -246,7 +246,7 @@ function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; o
           : <p className="muted small">{f.email ? "Pass emails are off, so send it from their row." : "No email? You can still download their pass or send it on WhatsApp."}</p>}
         <p className="muted small">Saved as added by <b>{me!.user!.name}</b>.</p>
         <ErrorBox text={error && full ? `${error} Press the button again to add them anyway.` : error} />
-        <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Adding…" : full ? "Add anyway" : "Add guest"}</button></div>
+        <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" onClick={onClose}>Cancel</button><button className="btn btn-md btn-primary" disabled={busy}>{busy ? "Adding…" : full ? "Add anyway" : "Add guest"}</button></div>
       </form>
     </Modal>
   );
@@ -316,9 +316,9 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
     <Modal side title={g.name} sub={`No. ${num(g.number)} · ${{ added: "Added", import: "Imported", walkin: "Walk in" }[g.source]} ${dayOf(g.created_at)}${g.added_by ? ` by ${g.added_by}` : ""}`} onClose={onClose}>
       {g.checked_in_at ? (
         <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
-          {!off && <button className="btn btn-plain btn-xs" onClick={() => onTick(false)}>Undo check in</button>}</div>
+          {!off && <button className="btn btn-sm btn-soft" onClick={() => onTick(false)}>Undo check in</button>}</div>
       ) : g.removed_at && <p className="muted">Removed. This pass no longer works.</p>}
-      {!off && !g.checked_in_at && <button className="btn btn-accent btn-block" onClick={() => onTick(true)}>Check in now</button>}
+      {!off && !g.checked_in_at && <button className="btn btn-lg btn-accent btn-block" onClick={() => onTick(true)}>Check in now</button>}
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}
@@ -328,7 +328,7 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
           <form className="ev-payform" onSubmit={(e) => { e.preventDefault(); run("pay", async () => { onChange(await api<Guest>("POST", `/guests/${g.id}/payment`, { amount: Number(amount || owed), method, paid: g.paid })); setAmount(""); }, "Payment recorded"); }}>
             <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             <MethodField value={method} onChange={setMethod} />
-            <button className="btn btn-primary btn-sm" disabled={busy === "pay"}>Record payment</button>
+            <button className="btn btn-md btn-primary" disabled={busy === "pay"}>Record payment</button>
           </form>)}
       </section>
 
@@ -336,14 +336,14 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
         {pic ? <img className="ev-passpic" src={pic.url} alt={`Entry pass for ${g.name}`} /> : <p className="muted">Making the pass…</p>}
         <p className="ev-sum"><span>Door code <b className="mono">{g.code}</b></span><span>Register number <b>{num(g.number)}</b></span></p>
         {!off && <div className="ev-actions">
-          <button className="btn btn-primary btn-sm" disabled={!pic} onClick={() => download(pic!.file, pic!.file.name)}><Download size={16} /> Download pass</button>
-          <button className="btn btn-primary btn-sm" disabled={!g.email || !mail || busy === "mail"} onClick={() => run("mail", async () => onChange(await emailPass(g, ev)), `Entry pass emailed to ${g.name}`)}><Mail size={16} /> {busy === "mail" ? "Sending…" : g.pass_status === "sent" ? "Resend email" : "Email pass"}</button>
+          <button className="btn btn-md btn-primary" disabled={!pic} onClick={() => download(pic!.file, pic!.file.name)}><Download size={16} /> Download pass</button>
+          <button className="btn btn-md btn-primary" disabled={!g.email || !mail || busy === "mail"} onClick={() => run("mail", async () => onChange(await emailPass(g, ev)), `Entry pass emailed to ${g.name}`)}><Mail size={16} /> {busy === "mail" ? "Sending…" : g.pass_status === "sent" ? "Resend email" : "Email pass"}</button>
           {phone ? <>
-            <button className="btn btn-plain btn-sm" onClick={share}><Share2 size={16} /> Share pass</button>
-            {chat && <a className="btn btn-plain btn-sm" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp text</a>}
+            <button className="btn btn-md btn-soft" onClick={share}><Share2 size={16} /> Share pass</button>
+            {chat && <a className="btn btn-md btn-soft" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp text</a>}
           </> : <>
-            {chat && <a className="btn btn-plain btn-sm" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp</a>}
-            {canShare && <button className="btn btn-plain btn-sm" onClick={share}><Share2 size={16} /> Share pass</button>}
+            {chat && <a className="btn btn-md btn-soft" target="_blank" rel="noreferrer" href={chat}><MessageCircle size={16} /> WhatsApp</a>}
+            {canShare && <button className="btn btn-md btn-soft" onClick={share}><Share2 size={16} /> Share pass</button>}
           </>}
         </div>}
         <p className="muted small">{g.pass_status === "sent" ? `Emailed ${dayOf(g.pass_sent_at!)}, ${timeOf(g.pass_sent_at!)}.` : g.pass_status === "failed" ? "The last email couldn't be sent. Check the address." : !g.email ? "Add an email address to send the pass by email." : !mail ? "Pass emails are off until Gmail is connected." : "Not emailed yet."}</p>
@@ -354,8 +354,8 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
           <dt>Phone</dt><dd>{g.phone ? <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a> : "None"}</dd><dt>Email</dt><dd>{g.email ?? "None"}</dd>{g.notes && <><dt>Notes</dt><dd className="ev-pre">{g.notes}</dd></>}</dl>}
       </section>
       {g.call && <CallNotes call={g.call} ev={ev} />}
-      {admin && (g.removed_at ? <button className="btn btn-plain btn-block btn-sm" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
-        : <button className="ev-remove" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
+      {admin && (g.removed_at ? <button className="btn btn-md btn-soft btn-block" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
+        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }
@@ -376,7 +376,7 @@ function EditGuest({ g, admin, onSaved, onCancel }: { g: Guest; admin: boolean; 
       {admin && <Field label="Price (LKR)"><input name="price" type="number" min={0} step="0.01" defaultValue={g.price} /></Field>}
       <Field label="Notes"><textarea name="notes" rows={2} maxLength={2000} defaultValue={g.notes ?? ""} /></Field>
       <ErrorBox text={error} />
-      <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm">Save</button></div>
+      <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" onClick={onCancel}>Cancel</button><button className="btn btn-md btn-primary">Save</button></div>
     </form>
   );
 }

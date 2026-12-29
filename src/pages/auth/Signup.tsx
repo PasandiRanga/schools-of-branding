@@ -93,7 +93,7 @@ export default function Signup() {
             <span>Email me about new programmes and free sessions.</span>
           </label>
         )}
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="btn btn-lg btn-primary" disabled={busy}>
           {busy ? "Creating account…" : "Create account"}
         </button>
         <p className="field-hint" style={{ textAlign: "center" }}>

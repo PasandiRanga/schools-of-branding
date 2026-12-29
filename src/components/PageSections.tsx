@@ -93,7 +93,7 @@ export function ProgrammesList({ open }: { open: Programme[] }) {
                 ))}
               </ul>
               {open.some((o) => o.category === p.category) ? (
-                <Link to="/programmes#upcoming" className="btn btn-primary btn-sm">
+                <Link to="/programmes#upcoming" className="btn btn-lg btn-primary">
                   See open dates <ArrowRight size={16} />
                 </Link>
               ) : (
@@ -254,7 +254,7 @@ Number of people: `
                 We'll reply to you by email soon. In the meantime, feel free to
                 browse our programmes.
               </p>
-              <Link to="/programmes" className="btn btn-accent">
+              <Link to="/programmes" className="btn btn-lg btn-accent">
                 View programmes
               </Link>
             </div>
@@ -292,7 +292,7 @@ Number of people: `
                 <label htmlFor="website">Website</label>
                 <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
               </div>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
+              <button type="submit" className="btn btn-lg btn-primary" disabled={busy}>
                 {busy ? "Sending…" : <>Send message <Send size={16} /></>}
               </button>
               <p className="contact__note">

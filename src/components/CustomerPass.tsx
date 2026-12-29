@@ -130,7 +130,7 @@ export default function CustomerPass({ row, onChange, door = false }: {
                 {Object.entries(PAY_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <button
-                className="btn btn-accent btn-sm" disabled={busy}
+                className="btn btn-md btn-accent" disabled={busy}
                 onClick={() => confirm(`Record ${money(due)} received from ${row.full_name}?`) &&
                   save({
                     paid_lkr: Number(row.price_lkr),
@@ -149,7 +149,7 @@ export default function CustomerPass({ row, onChange, door = false }: {
         {msg && <div className={`alert alert-${msg.kind}`} role="status">{msg.text}</div>}
 
         {!cancelled && !row.checked_in_at && (
-          <button className="btn btn-primary btn-block" onClick={checkIn} disabled={busy}>{busy ? "Please wait…" : "Check in"}</button>
+          <button className="btn btn-lg btn-primary btn-block" onClick={checkIn} disabled={busy}>{busy ? "Please wait…" : "Check in"}</button>
         )}
         {row.checked_in_at && !cancelled && (
           <button className="linklike small" disabled={busy}
@@ -166,9 +166,9 @@ export default function CustomerPass({ row, onChange, door = false }: {
               <div className="ticket__code mono">{row.pass_code}</div>
             </div>
             <div className="row" style={{ marginTop: "1.1rem", justifyContent: "center" }}>
-              <button className="btn btn-primary btn-sm" onClick={() => sendPicture(true)}><Share2 size={16} /> Share pass</button>
-              <button className="btn btn-plain btn-sm" onClick={() => sendPicture(false)}><Download size={16} /> Download</button>
-              <button className="btn btn-plain btn-sm" onClick={whatsapp}><MessageCircle size={16} /> WhatsApp details</button>
+              <button className="btn btn-md btn-primary" onClick={() => sendPicture(true)}><Share2 size={16} /> Share pass</button>
+              <button className="btn btn-md btn-soft" onClick={() => sendPicture(false)}><Download size={16} /> Download</button>
+              <button className="btn btn-md btn-soft" onClick={whatsapp}><MessageCircle size={16} /> WhatsApp details</button>
             </div>
             <p className="field-hint" style={{ textAlign: "center" }}>
               WhatsApp details opens a chat with the event details written out. Add the pass picture there yourself.

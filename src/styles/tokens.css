@@ -8,27 +8,49 @@
   /* ---- Brand core ---- */
   --blue: #1b75bc; /* logo blue */
   --blue-ink: #0e4e86; /* deep blue for headings / dark surfaces */
+  --blue-900: #08385f;
   --blue-700: #155e97;
   --blue-300: #7bb4e3;
+  --blue-200: #b9d3ea; /* soft blue borders */
   --blue-100: #e5f0fa; /* pastel blue card tint */
   --sage-green: #497e64;
 
   --yellow: #fbc80b; /* logo yellow */
   --yellow-deep: #f0b400;
+  --yellow-700: #b88400;
+  --yellow-ink: #6b4d00; /* words on yellow-100 */
+  --yellow-300: #f3dc8a;
   --yellow-100: #fdf1c8; /* pastel yellow card tint */
+  --yellow-50: #fdf6dc;
+
+  /* ---- Good and bad: used only for a state, never as decoration ---- */
+  --green: #2f7d53;
+  --green-ink: #1f5c3b; /* words */
+  --green-300: #bfe3cd;
+  --green-100: #e8f5ee;
+  --red: #a32626;
+  --red-ink: #8a1f1f; /* words on red-100 */
+  --red-300: #f5c2c2;
+  --red-200: #f8d6d6;
+  --red-100: #fdecec;
 
   --ink: #141b24; /* near-black text (warm) */
+  --ink-700: #223040;
   --ink-soft: #46515d; /* body copy */
-  --ink-faint: #7b8794; /* muted labels */
+  --ink-faint: #5f6b77; /* muted labels, still easy to read on paper */
 
   /* ---- Surfaces ---- */
   --paper: #f6f2e9; /* warm page background */
   --paper-2: #efe9db; /* banded section background */
+  --paper-0: #fbf9f4; /* table titles on white */
   --card: #ffffff;
+  --sky-200: #dce6ee;
   --sky-100: #eaf1f6; /* neutral cool card tint */
+  --sky-50: #f7fafd;
   --cream-100: #f3ecdd; /* neutral warm card tint */
   --line: #e4ddcd; /* hairline borders on paper */
   --line-card: #ececec;
+  --line-strong: #c9c1ae; /* empty circles, switches, dashed boxes */
 
   /* ---- Accent pastels for program cards (rotating) ---- */
   --tint-blue: #e5f0fa;
@@ -41,13 +63,34 @@
     sans-serif;
   --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
 
+  /* fixed steps, for everything that isn't a big heading */
+  --text-xs: 0.8rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.95rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2.5rem;
+  --text-5xl: 3rem;
+
+  /* headings that grow with the screen */
+  --fs-title: clamp(1.7rem, 1.3rem + 1.6vw, 2.4rem); /* title of an admin page */
   --fs-body: 1.0625rem;
   --fs-lead: 1.25rem;
   --fs-h3: clamp(1.25rem, 1rem + 1.1vw, 1.6rem);
   --fs-h2: clamp(2rem, 1.3rem + 3vw, 3.75rem);
   --fs-display: clamp(2.75rem, 1.2rem + 6.2vw, 6rem);
 
+  /* ---- Height of buttons and fields ---- */
+  --h-sm: 36px;
+  --h-md: 44px;
+  --h-lg: 52px;
+  --h-xl: 60px;
+
   /* ---- Radius ---- */
+  --r-xs: 8px;
   --r-sm: 10px;
   --r-md: 18px;
   --r-lg: 28px;

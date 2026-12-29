@@ -97,11 +97,11 @@ function List({ ev }: { ev: Ev }) {
     <>
       <div className="ev-head">
         <div><h1>Call list <em>{calls?.length ?? ""}</em></h1><p>People to call before the event.</p></div>
-        <div className="row">{admin && ev.status !== "cancelled" && <Link className="btn btn-plain btn-sm" to={`/admin/e/${ev.id}/edit#call-fields`}><SlidersHorizontal size={16} /> Edit fields</Link>}
+        <div className="row">{admin && ev.status !== "cancelled" && <Link className="btn btn-md btn-soft" to={`/admin/e/${ev.id}/edit#call-fields`}><SlidersHorizontal size={16} /> Edit fields</Link>}
           {admin && <Export name={`${ev.title} call list`} sheet="Call list" columns={sheet} disabled={!calls?.length}
             load={async () => { await Promise.allSettled(queue.current.values()); return api<Call[]>("GET", `/events/${ev.id}/calls`); }} />}
-          <button className="btn btn-plain btn-sm" disabled={!calls} onClick={() => setImporting(true)}><Upload size={16} /> Import people</button>
-          <button className="btn btn-primary btn-sm" onClick={() => setOpen((n) => n + 1)}><UserPlus size={17} /> Add person</button></div>
+          <button className="btn btn-md btn-soft" disabled={!calls} onClick={() => setImporting(true)}><Upload size={16} /> Import people</button>
+          <button className="btn btn-md btn-primary" onClick={() => setOpen((n) => n + 1)}><UserPlus size={17} /> Add person</button></div>
       </div>
       <ErrorBox text={error} />
       {!calls ? !error && <p className="muted">Loading…</p> : (
@@ -177,9 +177,9 @@ function ToGuests({ k, ev, onClose, onDone, onStale }: { k: Call; ev: Ev; onClos
       {k.interest === "no" && has(fieldsOf(ev).filter((f) => f.on), "interest") && !twin && <div className="alert alert-warn">They are marked as not interested.</div>}
       <ErrorBox text={error} />
       <div className="ev-foot">
-        <button className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button>
-        {twin && <button className={`btn btn-sm ${twin.taken ? "btn-primary" : "btn-plain"}`} disabled={busy} onClick={() => add({ anyway: true })}>Add as a new guest</button>}
-        {!twin?.taken && <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => add(twin ? { link: twin.id } : {})}>{busy ? "Saving…" : twin ? "Same person, connect" : full ? "Add anyway" : "Add to guests"}</button>}
+        <button className="btn btn-md btn-soft" onClick={onClose}>Cancel</button>
+        {twin && <button className={`btn btn-md ${twin.taken ? "btn-primary" : "btn-soft"}`} disabled={busy} onClick={() => add({ anyway: true })}>Add as a new guest</button>}
+        {!twin?.taken && <button className="btn btn-md btn-primary" disabled={busy} onClick={() => add(twin ? { link: twin.id } : {})}>{busy ? "Saving…" : twin ? "Same person, connect" : full ? "Add anyway" : "Add to guests"}</button>}
       </div>
     </Modal>
   );

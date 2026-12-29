@@ -166,8 +166,8 @@ export default function AdminAttendees() {
           <p className="app-sub">{formatDateTime(programme.starts_at)} · {formatLKR(programme.price_lkr)}</p>
         </div>
         <div className="row">
-          <Link className="btn btn-plain btn-sm" to={`/admin/programmes/${id}`}>Edit</Link>
-          <button className="btn btn-ghost btn-sm" onClick={exportCsv}><Download size={16} /> Export CSV</button>
+          <Link className="btn btn-md btn-soft" to={`/admin/programmes/${id}`}>Edit</Link>
+          <button className="btn btn-md btn-outline" onClick={exportCsv}><Download size={16} /> Export CSV</button>
         </div>
       </div>
 
@@ -223,27 +223,27 @@ export default function AdminAttendees() {
                   <td className="small" data-label="Booked">{formatDateTime(r.created_at)}</td>
                   <td>
                     <div className="row">
-                      {r.slip_path && <button className="btn btn-plain btn-xs" onClick={() => viewSlip(r)}>View slip</button>}
+                      {r.slip_path && <button className="btn btn-sm btn-soft" onClick={() => viewSlip(r)}>View slip</button>}
                       {r.status === "pending_approval" && (
                         <>
-                          <button className="btn btn-primary btn-xs" disabled={busyId === r.id} onClick={() => approve(r)}>Approve</button>
-                          <button className="btn btn-danger btn-xs" disabled={busyId === r.id} onClick={() => reject(r)}>Reject</button>
+                          <button className="btn btn-sm btn-primary" disabled={busyId === r.id} onClick={() => approve(r)}>Approve</button>
+                          <button className="btn btn-sm btn-danger" disabled={busyId === r.id} onClick={() => reject(r)}>Reject</button>
                         </>
                       )}
                       {r.status === "confirmed" && !r.checked_in_at && (
-                        <button className="btn btn-accent btn-xs" disabled={busyId === r.id} onClick={() => checkIn(r)}>Check in</button>
+                        <button className="btn btn-sm btn-accent" disabled={busyId === r.id} onClick={() => checkIn(r)}>Check in</button>
                       )}
                       {r.status === "pending_payment" && (
-                        <button className="btn btn-primary btn-xs" disabled={busyId === r.id} onClick={() => markPaid(r)}>Mark paid</button>
+                        <button className="btn btn-sm btn-primary" disabled={busyId === r.id} onClick={() => markPaid(r)}>Mark paid</button>
                       )}
                       {r.status === "confirmed" && (
-                        <button className="btn btn-plain btn-xs" disabled={busyId === r.id} onClick={() => resend(r)}>Email pass</button>
+                        <button className="btn btn-sm btn-soft" disabled={busyId === r.id} onClick={() => resend(r)}>Email pass</button>
                       )}
                       {r.refund_status === "due" && (
-                        <button className="btn btn-accent btn-xs" disabled={busyId === r.id} onClick={() => markRefunded(r)}>Mark refunded</button>
+                        <button className="btn btn-sm btn-accent" disabled={busyId === r.id} onClick={() => markRefunded(r)}>Mark refunded</button>
                       )}
                       {["confirmed", "pending_payment", "pending_approval"].includes(r.status) && (
-                        <button className="btn btn-plain btn-xs" disabled={busyId === r.id} onClick={() => cancelBooking(r)}>Cancel</button>
+                        <button className="btn btn-sm btn-soft" disabled={busyId === r.id} onClick={() => cancelBooking(r)}>Cancel</button>
                       )}
                     </div>
                   </td>

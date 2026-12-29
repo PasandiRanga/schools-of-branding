@@ -71,7 +71,7 @@ export function ProgrammeTile({ p, seatsLeft }: { p: Programme; seatsLeft: numbe
         )}
         <div className="prog-tile__foot">
           <span className="price">{formatLKR(p.price_lkr)}</span>
-          <span className="btn btn-primary btn-sm">{full ? "View" : ONLINE_BOOKING ? "Join" : "Register"}</span>
+          <span className="btn btn-lg btn-primary">{full ? "View" : ONLINE_BOOKING ? "Join" : "Register"}</span>
         </div>
       </div>
     </Link>

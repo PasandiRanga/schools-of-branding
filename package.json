@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:design": "node scripts/check-design.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

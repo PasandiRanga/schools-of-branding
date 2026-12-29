@@ -47,7 +47,7 @@ export default function AdminTeam() {
           <div className="field" style={{ flex: "1 1 220px", margin: 0 }}>
             <input type="email" placeholder="team-member@email.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
           </div>
-          <button className="btn btn-primary btn-sm">Make admin</button>
+          <button className="btn btn-md btn-primary">Make admin</button>
         </div>
       </form>
 
@@ -63,7 +63,7 @@ export default function AdminTeam() {
                   {a.id === user?.id ? (
                     <span className="muted small">You</span>
                   ) : (
-                    <button className="btn btn-danger btn-xs" onClick={() => confirm(`Remove admin access for ${a.email}?`) && setRole(a.email!, "member")}>
+                    <button className="btn btn-sm btn-danger" onClick={() => confirm(`Remove admin access for ${a.email}?`) && setRole(a.email!, "member")}>
                       Remove
                     </button>
                   )}

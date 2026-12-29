@@ -108,8 +108,8 @@ export const CallRow = memo(function CallRow({ k, columns, act, base, closed, fo
       {columns.map((f) => <Cell key={f.id} k={k} f={f} save={act.save} />)}
       <td data-l="Added by" className="is-by">{k.added_by}</td>
       <td data-l="Guest list" className="is-act">{k.guest_id ? <Link className={`ev-onlist ${k.guest_removed ? "is-off" : ""}`} to={`${base}/guests?g=${k.guest_id}`} title="Open in the guest list">{k.guest_removed ? "Removed guest" : <><CircleCheck size={17} /> Guest No. {num(k.guest_number!)}</>}</Link>
-        : <button className="ev-toguests" disabled={closed} onClick={() => act.toGuests(k)}><UserPlus size={16} /> Add to guests</button>}</td>
-      <td className="is-del"><button className="ev-icon" onClick={() => act.remove(k)} aria-label={`Remove ${k.name} from the call list`} title="Remove"><Trash2 size={16} /></button></td>
+        : <button className="btn btn-sm btn-quiet" disabled={closed} onClick={() => act.toGuests(k)}><UserPlus size={16} /> Add to guests</button>}</td>
+      <td className="is-del"><button className="icon-btn icon-btn-sm" onClick={() => act.remove(k)} aria-label={`Remove ${k.name} from the call list`} title="Remove"><Trash2 size={16} /></button></td>
     </tr>
   );
 });
@@ -151,8 +151,8 @@ export function NewRow({ columns, calls, open, onAdd, onClose }: { columns: Call
             {f.id === "last_call" && v.last_call !== today() && <button type="button" className="ev-now" onClick={() => setV((o) => ({ ...o, last_call: today() }))}>Today</button>}
           </span></td>))}
         <td className="is-by" />
-        <td className="is-act"><button className="btn btn-primary btn-xs" disabled={busy} onClick={() => add(true)}>{busy ? "Saving…" : "Save person"}</button></td>
-        <td className="is-del">{(typed || open > 0) && <button className="ev-icon" onClick={() => { setV(blank()); setError(null); onClose(); }} aria-label="Clear the new row" title="Clear"><X size={16} /></button>}</td>
+        <td className="is-act"><button className="btn btn-sm btn-primary" disabled={busy} onClick={() => add(true)}>{busy ? "Saving…" : "Save person"}</button></td>
+        <td className="is-del">{(typed || open > 0) && <button className="icon-btn icon-btn-sm" onClick={() => { setV(blank()); setError(null); onClose(); }} aria-label="Clear the new row" title="Clear"><X size={16} /></button>}</td>
       </tr>
       {(error || twin) && <tr className="ev-rowsay"><td colSpan={columns.length + 3}><span role="alert" className={error ? "ev-bad" : ""}>{error?.text ?? `${twin!.name} is already on the call list with the same contact.`}</span></td></tr>}
     </>

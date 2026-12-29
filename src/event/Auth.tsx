@@ -42,7 +42,7 @@ export function Login() {
         <ErrorBox text={f.error ?? down} />
         <Email />
         <Field label="Password"><Password name="password" autoComplete="current-password" required /></Field>
-        <button className="btn btn-primary btn-block" disabled={f.busy}>{f.busy ? "Logging in…" : "Log in"}</button>
+        <button className="btn btn-lg btn-primary btn-block" disabled={f.busy}>{f.busy ? "Logging in…" : "Log in"}</button>
         <p className="ev-auth__alt"><Link to="/forgot">Forgot password?</Link></p>
       </form>
     </Box>
@@ -63,7 +63,7 @@ export function Setup() {
         <Field label="Your name"><input name="name" autoComplete="name" required /></Field>
         <Email />
         <NewPassword />
-        <button className="btn btn-primary btn-block" disabled={f.busy}>{f.busy ? "Creating…" : "Create admin account"}</button>
+        <button className="btn btn-lg btn-primary btn-block" disabled={f.busy}>{f.busy ? "Creating…" : "Create admin account"}</button>
       </form>
     </Box>
   );
@@ -75,7 +75,7 @@ export function Forgot() {
     <Box title="Reset your password" sub="We'll email you a link to choose a new one.">
       {sent ? <div className="alert alert-ok">If that email has an account, the link is on its way.</div> : (
         <form onSubmit={f.onSubmit}><ErrorBox text={f.error} /><Email />
-          <button className="btn btn-primary btn-block" disabled={f.busy}>{f.busy ? "Sending…" : "Send link"}</button></form>
+          <button className="btn btn-lg btn-primary btn-block" disabled={f.busy}>{f.busy ? "Sending…" : "Send link"}</button></form>
       )}
       <p className="ev-auth__alt"><Link to="/login">Back to login</Link></p>
     </Box>
@@ -102,7 +102,7 @@ export function Join() {
         <ErrorBox text={f.error} />
         {!i.known && <Field label="Your name"><input name="name" autoComplete="name" required /></Field>}
         {signIn ? <Field label="Password"><Password name="password" autoComplete="current-password" required /></Field> : <NewPassword />}
-        <button className="btn btn-primary btn-block" disabled={f.busy}>{f.busy ? "Please wait…" : reset ? "Save password" : "Accept"}</button>
+        <button className="btn btn-lg btn-primary btn-block" disabled={f.busy}>{f.busy ? "Please wait…" : reset ? "Save password" : "Accept"}</button>
       </form>
     </Box>
   );

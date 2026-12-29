@@ -42,9 +42,9 @@ export default function Account() {
           <p className="app-sub">Hi {profile?.full_name || "there"}. {ONLINE_BOOKING ? "See the programmes you've joined and keep your details up to date." : "Keep your details up to date."}</p>
         </div>
         <div className="row">
-          {ONLINE_BOOKING && <Link to="/passes" className="btn btn-primary btn-sm">My passes</Link>}
-          {isAdmin && <Link to="/admin" className="btn btn-ghost btn-sm">Admin area</Link>}
-          <button type="button" className="btn btn-plain btn-sm" onClick={() => { navigate("/"); signOut(); }}>
+          {ONLINE_BOOKING && <Link to="/passes" className="btn btn-md btn-primary">My passes</Link>}
+          {isAdmin && <Link to="/admin" className="btn btn-md btn-outline">Admin area</Link>}
+          <button type="button" className="btn btn-md btn-soft" onClick={() => { navigate("/"); signOut(); }}>
             Log out
           </button>
         </div>
@@ -61,7 +61,7 @@ export default function Account() {
       ) : rows.length === 0 ? (
         <div className="empty">
           <p>You haven't joined a programme yet.</p>
-          <Link to="/programmes#upcoming" className="btn btn-primary btn-sm" style={{ marginTop: "1rem" }}>Find a programme</Link>
+          <Link to="/programmes#upcoming" className="btn btn-md btn-primary" style={{ marginTop: "1rem" }}>Find a programme</Link>
         </div>
       ) : (
         <>
@@ -96,8 +96,8 @@ export default function Account() {
           </label>
         )}
         <div className="row" style={{ marginTop: "1.2rem" }}>
-          <button className="btn btn-primary btn-sm">Save details</button>
-          <Link className="btn btn-plain btn-sm" to="/reset-password">Change password</Link>
+          <button className="btn btn-md btn-primary">Save details</button>
+          <Link className="btn btn-md btn-soft" to="/reset-password">Change password</Link>
         </div>
       </form>
     </div>
@@ -120,13 +120,13 @@ function BookingList({ rows }: { rows: MyBooking[] }) {
               </p>
             </div>
             {ended && p && p.status === "published" ? (
-              <Link className="btn btn-ghost btn-sm" to={`/programmes/${p.slug}`}>See the event</Link>
+              <Link className="btn btn-md btn-outline" to={`/programmes/${p.slug}`}>See the event</Link>
             ) : r.status === "confirmed" && r.ticket_code ? (
-              <Link className="btn btn-primary btn-sm" to={`/ticket/${r.ticket_code}`}>View pass</Link>
+              <Link className="btn btn-md btn-primary" to={`/ticket/${r.ticket_code}`}>View pass</Link>
             ) : holdExpired(r) && p ? (
-              <Link className="btn btn-ghost btn-sm" to={`/programmes/${p.slug}`}>Book again</Link>
+              <Link className="btn btn-md btn-outline" to={`/programmes/${p.slug}`}>Book again</Link>
             ) : (
-              <Link className="btn btn-ghost btn-sm" to={`/bookings/${r.id}`}>
+              <Link className="btn btn-md btn-outline" to={`/bookings/${r.id}`}>
                 {r.status === "pending_payment" ? "Complete payment" : "Details"}
               </Link>
             )}

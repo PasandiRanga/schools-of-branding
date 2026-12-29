@@ -13,7 +13,7 @@ export const useEvent = () => {
   return useEvents().events?.find((e) => e.id === id) ?? null;
 };
 
-export const ScanButton = ({ ev }: { ev: Ev }) => <Link className="btn btn-accent btn-sm" to={`${useBase()}/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link>;
+export const ScanButton = ({ ev }: { ev: Ev }) => <Link className="btn btn-md btn-accent" to={`${useBase()}/e/${ev.id}/scan`}><ScanLine size={18} /> Launch scanner</Link>;
 
 export function Guard() {
   const { me, error } = useSession();
@@ -83,9 +83,9 @@ export function Shell() {
       {open && <button className="ev-shade" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <div className="ev-main">
         <header className="ev-top">
-          <button className="ev-icon ev-burger" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X /> : <Menu />}</button>
+          <button className="icon-btn ev-burger" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X /> : <Menu />}</button>
           <strong>{ev?.title ?? ""}</strong>
-          {admin && <Link to="/admin/new" className="btn btn-primary btn-sm" aria-label="New event"><Plus size={17} /> <span>New event</span></Link>}
+          {admin && <Link to="/admin/new" className="btn btn-md btn-primary" aria-label="New event"><Plus size={17} /> <span>New event</span></Link>}
           <Link to={`${base}/profile`} className="ev-me" title={me!.user!.name}>{me!.user!.name.slice(0, 1).toUpperCase()}</Link>
         </header>
         <main className="ev-page">

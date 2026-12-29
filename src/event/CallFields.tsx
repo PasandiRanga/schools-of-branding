@@ -36,20 +36,20 @@ export default function CallFields({ value, saved, onChange }: { value: CallFiel
               </>}
             </div>
             <span className="ev-fields__do">
-              <button type="button" className="ev-icon" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${f.label || "field"} up`}><ArrowUp size={18} /></button>
-              <button type="button" className="ev-icon" disabled={i === on.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${f.label || "field"} down`}><ArrowDown size={18} /></button>
-              <button type="button" className="ev-icon" onClick={() => remove(f)} aria-label={`Remove ${f.label || "field"}`} title="Remove"><X size={18} /></button>
+              <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${f.label || "field"} up`}><ArrowUp size={18} /></button>
+              <button type="button" className="icon-btn" disabled={i === on.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${f.label || "field"} down`}><ArrowDown size={18} /></button>
+              <button type="button" className="icon-btn" onClick={() => remove(f)} aria-label={`Remove ${f.label || "field"}`} title="Remove"><X size={18} /></button>
             </span>
           </li>
         ))}
       </ul>
       <div className="row">
-        <button type="button" className="btn btn-primary btn-sm" disabled={on.length >= MAX_FIELDS} onClick={add}><Plus size={16} /> New field</button>
+        <button type="button" className="btn btn-md btn-primary" disabled={on.length >= MAX_FIELDS} onClick={add}><Plus size={16} /> New field</button>
         {!sameAsUsual(value) && <button type="button" className="linklike small" onClick={() => onChange([...BUILT_IN.map((b) => ({ ...b })), ...value.filter((f) => !isBuiltIn(f.id) && isSaved(f)).map((f) => ({ ...f, on: false }))])}>Use the usual fields</button>}
       </div>
       {off.length > 0 && <>
         <p className="muted small">Removed. What was already written in them is kept, so you can put them back.</p>
-        <div className="row">{off.map((f) => <button key={f.id} type="button" className="ev-chip" onClick={() => back(f)}><Plus size={16} /> {f.label}</button>)}</div>
+        <div className="row">{off.map((f) => <button key={f.id} type="button" className="btn btn-md btn-quiet" onClick={() => back(f)}><Plus size={16} /> {f.label}</button>)}</div>
       </>}
     </div>
   );

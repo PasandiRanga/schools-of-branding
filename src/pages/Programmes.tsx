@@ -15,10 +15,10 @@ export default function Programmes() {
         highlight="build brands"
         sub="Practical, hands-on tracks in branding, marketing, content, social media and packaging design. Join live online or in person."
       >
-        <a href="#upcoming" className="btn btn-primary">
+        <a href="#upcoming" className="btn btn-lg btn-primary">
           See upcoming dates
         </a>
-        <Link to="/pricing" className="btn btn-ghost">
+        <Link to="/pricing" className="btn btn-lg btn-outline">
           Host a session
         </Link>
       </PageHeader>

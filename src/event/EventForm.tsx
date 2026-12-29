@@ -188,20 +188,20 @@ function Form({ ev }: { ev: Ev | null }) {
           <h2>More options</h2>
           <div className="row">
             {EXTRAS.filter(([k]) => !open.includes(k)).map(([k, label]) => (
-              <button key={k} type="button" className="ev-chip" onClick={() => setOpen([...open, k])}><Plus size={16} /> {label}</button>
+              <button key={k} type="button" className="btn btn-md btn-quiet" onClick={() => setOpen([...open, k])}><Plus size={16} /> {label}</button>
             ))}
           </div>
           {open.includes("agenda") && <div className="ev-new__box"><b>Agenda</b><textarea rows={3} maxLength={4000} aria-label="Agenda" placeholder={"09:00 Welcome\n10:00 Workshop"} value={f.agenda} onChange={(e) => set("agenda", e.target.value)} /></div>}
           {open.includes("pass_note") && <div className="ev-new__box"><b>Pass email note</b><textarea rows={3} maxLength={1500} aria-label="Pass email note" placeholder="Added to every pass email. For example: bring a laptop." value={f.pass_note} onChange={(e) => set("pass_note", e.target.value)} /></div>}
           {open.includes("age_limit") && <Row Icon={Users} label="Age limit" note="Shown on the website and in the pass email."><input type="number" min={1} max={99} aria-label="Age limit" placeholder="e.g. 18" value={f.age_limit} onChange={(e) => set("age_limit", e.target.value)} /></Row>}
           <ErrorBox text={error} />
-          <button className="btn btn-accent btn-block ev-new__go" disabled={busy}>
+          <button className="btn btn-lg btn-accent btn-block ev-new__go" disabled={busy}>
             {busy ? "Saving…" : missing.length ? `Add ${missing[0][0].toLowerCase()} · ${missing.length} left` : live ? "Save changes" : ev?.status === "cancelled" ? "Publish again" : over ? "Add to past events" : "Publish event"}
           </button>
           <div className="row ev-new__more">
-            {!live && ev?.status !== "cancelled" && <button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={() => save("draft")}>Save as draft</button>}
-            {live && <button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={() => confirm("Cancel this event? Its passes stop working. Guests aren't told automatically, so send an announcement first.") && save("cancelled")}>Cancel event</button>}
-            {ev && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setDeleting(true)}>Delete event</button>}
+            {!live && ev?.status !== "cancelled" && <button type="button" className="btn btn-md btn-soft" disabled={busy} onClick={() => save("draft")}>Save as draft</button>}
+            {live && <button type="button" className="btn btn-md btn-soft" disabled={busy} onClick={() => confirm("Cancel this event? Its passes stop working. Guests aren't told automatically, so send an announcement first.") && save("cancelled")}>Cancel event</button>}
+            {ev && <button type="button" className="btn btn-md btn-danger" disabled={busy} onClick={() => setDeleting(true)}>Delete event</button>}
           </div>
         </form>
 
@@ -251,8 +251,8 @@ function DeleteEvent({ ev, onClose }: { ev: Ev; onClose: () => void }) {
         {list && ev.status !== "cancelled" && <p className="muted">To keep the records, cancel the event instead.</p>}
         {list && <Field label="Type DELETE to confirm"><input autoComplete="off" autoCapitalize="characters" spellCheck={false} value={word} onChange={(e) => setWord(e.target.value)} /></Field>}
         <ErrorBox text={error} />
-        <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" onClick={onClose}>Keep event</button>
-          <button className="btn btn-danger btn-sm" disabled={busy || (list && word.trim().toUpperCase() !== "DELETE")}>{busy ? "Deleting…" : "Delete event"}</button></div>
+        <div className="ev-foot"><button type="button" className="btn btn-md btn-soft" onClick={onClose}>Keep event</button>
+          <button className="btn btn-md btn-danger" disabled={busy || (list && word.trim().toUpperCase() !== "DELETE")}>{busy ? "Deleting…" : "Delete event"}</button></div>
       </form>
     </Modal>
   );
