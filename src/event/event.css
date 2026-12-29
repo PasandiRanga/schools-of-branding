@@ -112,6 +112,37 @@ button.ev-tick:hover i { color: var(--blue); border-color: var(--blue); }
 .ev-tick.is-on i, button.ev-tick.is-on:hover i { color: #fff; background: #2f7d53; border-color: #2f7d53; }
 .ev-tick small { display: block; min-width: 6.6rem; max-width: 9rem; font-weight: 500; line-height: 1.3; color: var(--ink-soft); white-space: normal; overflow-wrap: break-word; }
 .ev-contact > span { white-space: nowrap; }
+/* the call list: more columns than the guest list, so they sit closer together */
+.ev-calls :is(th, td) { padding-inline: .6rem; }
+.ev-calls select { min-height: 42px; min-width: 0; max-width: 11rem; text-overflow: ellipsis; padding: .35rem .5rem; font: inherit; font-size: .93rem; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-sm); }
+.ev-calls select:focus-visible { outline: 3px solid var(--blue-300); }
+@media (min-width: 1280px) { .ev-calls .ev-who { min-width: 8.6rem; } .ev-calls .ev-who b { overflow-wrap: break-word; } .ev-day { white-space: nowrap; } .ev-calls .ev-remark { min-width: 6rem; } }
+.ev-calls a { color: var(--blue); white-space: nowrap; }
+.ev-calls .ev-onlist { display: inline-flex; align-items: center; min-height: 42px; font-weight: 700; }
+.ev-remark { min-height: 42px; padding: 0; font: inherit; text-align: inherit; color: inherit; background: none; border: 0; }
+.ev-remark span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.ev-remark small { text-decoration: underline; }
+.ev-calls th { min-width: 5.5rem; max-width: 10rem; white-space: normal; overflow-wrap: break-word; }
+.ev-today { margin: -.4rem 0 .8rem; min-height: 32px; }
+/* the person form: two short answers side by side, long ones on their own line */
+.ev-asks { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+.ev-asks > * { flex: 1 1 210px; min-width: 0; }
+.ev-asks > .is-wide { flex-basis: 100%; }
+/* choosing the call list fields in the event form */
+.ev-fields ul { display: grid; gap: .5rem; margin: .9rem 0; padding: 0; list-style: none; }
+.ev-fields li { display: flex; align-items: flex-start; gap: .4rem; padding: .45rem .3rem .45rem .8rem; background: var(--paper); border-radius: var(--r-sm); }
+.ev-fields__what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 44px; }
+.ev-fields__what > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7rem; }
+.ev-fields__what small { color: var(--ink-soft); }
+.ev-fields { scroll-margin-top: 90px; }
+.ev-new__form .ev-fields .ev-fields__what > :is(input, select, textarea) { background: var(--card); }
+.ev-fields__what > input { flex: 2 1 11rem; }
+.ev-fields__what > select { flex: 1 1 8rem; }
+.ev-fields__what > textarea { flex: 1 1 100%; }
+.ev-fields__do { display: flex; flex: none; }
+.ev-fields__do .ev-icon:disabled { opacity: .3; }
+.ev-fields p { margin: 1rem 0 .5rem; }
+@media (max-width: 520px) { .ev-fields__do .ev-icon { width: 36px; } }
 .ev-arrived { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .8rem 1rem; color: #1f5c3b; background: #e6f4ec; border-radius: var(--r-md); }
 .ev-arrived svg { flex: none; }
 .ev-arrived span { flex: 1 1 9rem; min-width: 0; }
@@ -387,6 +418,7 @@ button.ev-tick:hover i { color: var(--blue); border-color: var(--blue); }
   .ev-table:not(.ev-table--mini) tr { padding: .9rem 1rem; margin-bottom: .8rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
   .ev-table:not(.ev-table--mini) td { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 38px; padding: .3rem 0; border: 0; text-align: right; }
   .ev-table:not(.ev-table--mini) td[data-l]::before { content: attr(data-l); flex: none; color: var(--ink-soft); font-size: .9rem; }
+  .ev-table.ev-calls td[data-l]::before { flex: 0 1 auto; min-width: 35%; text-align: left; overflow-wrap: anywhere; }
 }
 @media (max-width: 760px) {
   .ev-new__grid, .ev-door { grid-template-columns: minmax(0, 1fr); }

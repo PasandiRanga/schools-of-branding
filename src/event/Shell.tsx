@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
-import { BookOpen, CalendarDays, ExternalLink, Inbox, LayoutGrid, LogOut, Menu, Plus, ScanLine, UserCog, Users, UsersRound, Wallet, X } from "lucide-react";
+import { BookOpen, CalendarDays, ExternalLink, Inbox, LayoutGrid, LogOut, Menu, PhoneCall, Plus, ScanLine, UserCog, Users, UsersRound, Wallet, X } from "lucide-react";
 import { api, type Ev } from "./api";
 import { useBase, useSession } from "./ui";
 
@@ -61,6 +61,7 @@ export function Shell() {
               {events!.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
             {admin && L(`${base}/e/${ev.id}`, LayoutGrid, "Command center", true)}
+            {L(`${base}/e/${ev.id}/calls`, PhoneCall, "Call list", false, ev.calls)}
             {L(`${base}/e/${ev.id}/guests`, Users, "Guests", false, ev.guests)}
             {L(`${base}/e/${ev.id}/check-in`, ScanLine, "Check in")}
             {admin && L(`${base}/e/${ev.id}/payments`, Wallet, "Payments")}
