@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Ban, Check, Download, FileUp, Mail, MailCheck, MailWarning, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
-import { downloadCsv } from "../lib/csv";
+import { Ban, Check, Download, Mail, MailCheck, MailWarning, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
 import { api, ApiError, dayOf, doorDay, doorSay, due, lkr, METHODS, num, payState, timeOf, type DoorGuest, type Ev, type Guest, type Method, type Payment } from "./api";
 import { download, passFile, passText, toBase64, waNumber } from "./pass";
 import { Bar, ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
 import { CallNotes } from "./Calls";
-import { readList, type ImportRow } from "./importList";
+import Export, { type Column } from "./Export";
+import ImportSheet, { sameAs } from "./ImportSheet";
+import type { Target } from "./importList";
 
 export async function emailPass(g: Guest, e: Ev) {
   return api<Guest>("POST", `/guests/${g.id}/send-pass`, { png: await toBase64(await passFile(g, e)) });
@@ -42,6 +43,12 @@ function Tick({ g, ev, onTick }: { g: Guest; ev: Ev; onTick: (on: boolean) => vo
   return <button className={`ev-tick ${on ? "is-on" : ""}`} aria-pressed={on} aria-label={on ? `Undo check in for ${g.name}` : `Check in ${g.name}`} title={on ? "Press to undo the check in" : undefined} onClick={() => onTick(!on)}>{inside}</button>;
 }
 
+const SHEET: Column<Guest>[] = [
+  { title: "Register number", value: (g) => num(g.number) }, { title: "Name", width: 28, value: (g) => g.name }, { title: "Email", width: 28, value: (g) => g.email }, { title: "Phone", value: (g) => g.phone },
+  { title: "Door code", value: (g) => g.code }, { title: "Price (LKR)", value: (g) => g.price }, { title: "Paid (LKR)", value: (g) => g.paid }, { title: "Balance (LKR)", value: due }, { title: "Payment", value: (g) => payState(g)[0] },
+  { title: "Pass", value: passLabel }, { title: "Checked in", width: 22, value: (g) => (g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "") }, { title: "Checked in by", value: (g) => g.checked_in_by },
+  { title: "Added as", value: (g) => ({ added: "Added", import: "Import", walkin: "Walk in" })[g.source] }, { title: "Added by", value: (g) => g.added_by }, { title: "Notes", width: 44, value: (g) => g.notes },
+];
 const TABS = [["all", "All"], ["in", "Checked in"], ["pending", "Pending"], ["list", "Imports & walk ins"], ["owe", "Balance due"], ["removed", "Removed"]] as const;
 type Tab = (typeof TABS)[number][0];
 const inTab = (g: Guest, t: Tab) =>
@@ -123,19 +130,14 @@ function List({ ev }: { ev: Ev }) {
       toast((e as Error).message, true);
     } finally { saving.current.delete(g.id); }
   }
-  const exportCsv = () => downloadCsv(`guests ${ev.title}.csv`.replace(/[\\/:*?"<>|]/g, " "), [
-    ["Register number", "Name", "Email", "Phone", "Door code", "Price (LKR)", "Paid (LKR)", "Balance (LKR)", "Payment", "Pass", "Checked in", "Checked in by", "Added as", "Added by", "Notes"],
-    ...(guests ?? []).filter((g) => !g.removed_at).sort((a, b) => a.number - b.number).map((g) => [num(g.number), g.name, g.email, g.phone, g.code, g.price, g.paid, due(g), payState(g)[0],
-      passLabel(g), g.checked_in_at ? `${dayOf(g.checked_in_at)} ${timeOf(g.checked_in_at)}` : "", g.checked_in_by, { added: "Added", import: "Import", walkin: "Walk in" }[g.source], g.added_by, g.notes]),
-  ]);
-
   const total = guests?.filter((g) => !g.removed_at).length ?? 0;
   return (
     <>
       <div className="ev-head">
         <h1>Guests <em>{total}</em></h1>
         <div className="row">
-          {admin && <button className="btn btn-plain btn-sm" disabled={!total} onClick={exportCsv}><Download size={16} /> Export</button>}
+          {admin && <Export name={`${ev.title} guests`} sheet="Guests" columns={SHEET} disabled={!total}
+            load={async () => (await api<Guest[]>("GET", `/events/${ev.id}/guests`)).filter((g) => !g.removed_at).sort((a, b) => a.number - b.number)} />}
           <button className="btn btn-plain btn-sm" onClick={() => setImporting(true)}><Upload size={16} /> Import guests</button>
           <button className="btn btn-primary btn-sm" onClick={() => setParams({ add: "1" })}><UserPlus size={17} /> Add guest</button>
         </div>
@@ -178,7 +180,7 @@ function List({ ev }: { ev: Ev }) {
         </>
       )}
       {params.get("add") && guests && <AddGuest ev={ev} guests={guests} onClose={() => show(null)} onAdded={(id) => { refresh(); show(id); }} />}
-      {importing && <Import ev={ev} onClose={() => setImporting(false)} onDone={(n) => { setImporting(false); toast(`${n} guests imported`); refresh(); }} />}
+      {importing && guests && <Import ev={ev} guests={guests} admin={admin} onClose={() => setImporting(false)} onDone={(n) => { setImporting(false); toast(n === 1 ? "1 guest imported" : `${n} guests imported`); refresh(); }} />}
       {open && <Panel key={open.id} g={open} ev={ev} mail={me!.mail} admin={admin} onClose={() => show(null)} onChange={(g) => { put(g); reload(); }} reload={refresh} onTick={(on) => tick(open, on)} />}
     </>
   );
@@ -253,44 +255,28 @@ export const MethodField = ({ value, onChange }: { value: Method; onChange: (m: 
   <Field label="Paid by"><select value={value} onChange={(e) => onChange(e.target.value as Method)}>{Object.entries(METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
 );
 
-function Import({ ev, onClose, onDone }: { ev: Ev; onClose: () => void; onDone: (n: number) => void }) {
-  const [rows, setRows] = useState<ImportRow[] | null>(null);
+const NEEDED = ["name"];
+function Import({ ev, guests, admin, onClose, onDone }: { ev: Ev; guests: Guest[]; admin: boolean; onClose: () => void; onDone: (n: number) => void }) {
   const [method, setMethod] = useState<Method>("bank_transfer");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [full, setFull] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  async function pick(f?: File) {
-    if (!f) return;
-    setError(null);
-    setFull(false);
-    try { setRows(await readList(f)); } catch (e) { setRows(null); setError((e as Error).message); }
-  }
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await api<unknown[]>("POST", `/events/${ev.id}/guests`, { source: "import", force: full, guests: rows!.map((g) => ({ ...g, method: Number(g.paid) > 0 ? method : undefined })) });
-      onDone(r.length);
-    } catch (e) {
-      if (e instanceof ApiError && e.data.full) setFull(true);
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
+  const targets = useMemo<Target[]>(() => [
+    { id: "name", label: "Name", kind: "name" }, { id: "email", label: "Email", kind: "email" }, { id: "phone", label: "Phone", kind: "phone" }, { id: "paid", label: "Amount paid", kind: "money" },
+    ...(admin ? [{ id: "price", label: "Ticket price", kind: "money" } as Target] : []), { id: "notes", label: "Notes", kind: "long" },
+  ], [admin]);
+  const check = useCallback((v: Record<string, string>) => {
+    const price = Number(v.price || ev.price);
+    return Number(v.paid || 0) > price ? `paid ${lkr(Number(v.paid))}, which is more than the price (${price ? lkr(price) : "free"})` : null;
+  }, [ev.price]);
+  const taken = useMemo(() => new Set(guests.filter((g) => !g.removed_at).flatMap((g) => sameAs(g, true))), [guests]);
   return (
-    <Modal title="Import guests" sub="Use an Excel (.xlsx) or CSV file with a title row. Only Name is needed. Email, Phone, Paid, Price and Notes are read if they're there." onClose={onClose}>
-      <button type="button" className="ev-drop" onClick={() => input.current!.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}><FileUp />{rows ? "Choose another file" : "Choose a file or drop it here"}</button>
-      <input ref={input} hidden type="file" accept=".csv,.xlsx,.xls,.txt" aria-label="Guest list file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-      {!rows && <button className="linklike small" onClick={() => downloadCsv("guest list example.csv", [["Name", "Email", "Phone", "Paid", "Notes"], ["Nimal Perera", "nimal@example.com", "0771234567", "2500", ""]])}>Download an example file</button>}
-      {rows && <>
-        <p><b>{rows.length} guests found.</b> The first few:</p>
-        <div className="ev-table ev-table--mini"><table><tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}><td><b>{r.name || "No name"}</b></td><td>{r.phone || r.email || "No contact"}</td><td>{Number(r.paid) > 0 ? `${lkr(Number(r.paid))} paid` : ""}</td></tr>)}</tbody></table></div>
-        {rows.some((r) => Number(r.paid) > 0) && <MethodField value={method} onChange={setMethod} />}
-      </>}
-      <ErrorBox text={error && full ? `${error} Press the button again to import them anyway.` : error} />
-      <div className="ev-foot"><button className="btn btn-plain btn-sm" onClick={onClose}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!rows || busy} onClick={save}>{busy ? "Importing…" : full ? "Import anyway" : `Import${rows ? ` ${rows.length} guests` : ""}`}</button></div>
-    </Modal>
+    <ImportSheet title="Import guests" sub="Use any Excel (.xlsx) or CSV file. The columns can have any title and any order. Only a name is needed." noun={["guest", "guests"]}
+      targets={targets} needed={NEEDED} check={check} taken={taken} withName max={500} onClose={onClose}
+      other="A column that doesn't fit anywhere can go into Notes. Its title is kept."
+      example={{ file: "guest list example.csv", rows: [["Name", "Email", "Phone", "Paid", "Notes"], ["Nimal Perera", "nimal@example.com", "0771234567", "2500", ""]] }}
+      extra={(rows) => rows.some((r) => Number(r.values.paid) > 0) && <MethodField value={method} onChange={setMethod} />}
+      onSave={async (rows, force) => {
+        const r = await api<unknown[]>("POST", `/events/${ev.id}/guests`, { source: "import", force, guests: rows.map((x) => ({ ...x.values, line: x.line, method: Number(x.values.paid) > 0 ? method : undefined })) });
+        onDone(r.length);
+      }} />
   );
 }
 

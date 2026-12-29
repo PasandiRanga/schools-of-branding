@@ -4,6 +4,7 @@ import {
   checkPassword, currentUser, endSession, hashPassword, HttpError, limit, newToken, sameSecret, sha, startSession, type User,
 } from "./auth.js";
 import { fieldsOf, isBuiltIn, isDay, readAnswer, readFields } from "./callfields.js";
+import { isEmail, isPhone } from "./contact.js";
 import { doorDay, doorSay } from "./day.js";
 import { isMapUrl } from "./maps.js";
 import { canReadReplies, inbox, mailReady, sendAnnouncement, sendContact, sendLink, sendPass, sendReply } from "./mail.js";
@@ -27,12 +28,12 @@ const str = (v: unknown, max: number, label = "Text") => {
 };
 const email = (v: unknown, needed = false) => {
   const s = str(v, 200, "Email")?.toLowerCase() ?? null;
-  if (s ? !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s) : needed) throw bad(s ? `"${s}" isn't a valid email address.` : "Enter an email address.");
+  if (s ? !isEmail(s) : needed) throw bad(s ? `"${s}" isn't a valid email address.` : "Enter an email address.");
   return s;
 };
 const phone = (v: unknown) => {
   const s = str(v, 25, "Phone number");
-  if (s && (!/^[+0-9 ()./-]+$/.test(s) || s.replace(/\D/g, "").length < 9)) throw bad(`"${s}" isn't a valid phone number.`);
+  if (s && !isPhone(s)) throw bad(`"${s}" isn't a valid phone number.`);
   return s;
 };
 const money = (v: unknown, label: string) => {
@@ -359,6 +360,8 @@ on("GET", "/events/:id/guests", "user", async (c) => {
 });
 
 /** Adds guests in one step: numbers follow on from the last one and are never reused, even with two people adding at once. */
+/** Says which row of the sheet the problem is in. */
+const rowError = (x: Row, i: number, e: HttpError) => new HttpError(e.status, `Row ${Number(x?.line) || i + 1}: ${e.message}`);
 async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "import" | "walkin", force: boolean, callId: string | null = null) {
   if (event.status === "cancelled") throw new HttpError(409, "This event is cancelled.");
   const rows = list.map((g, i) => {
@@ -372,7 +375,7 @@ async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "imp
       return { i, code: newCode(), name, email: email(g.email), phone: phone(g.phone), notes: str(g.notes, NOTES, "Notes"),
         price, paid, method: paid > 0 ? method(g.method) : null };
     } catch (e) {
-      if (list.length > 1 && e instanceof HttpError) throw bad(`Row ${i + 1}: ${e.message}`);
+      if (list.length > 1 && e instanceof HttpError) throw rowError(g, i, e);
       throw e;
     }
   });
@@ -514,6 +517,25 @@ on("POST", "/events/:id/calls", "team", async (c) => {
   const r = (await one(`insert into calls (event_id, name, phone, email, remark, interest, in_group, last_call, added_by, added_by_name, extra)
     values ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,jsonb_strip_nulls($11::jsonb)) returning id`, [e.id, v.name, v.phone, v.email, v.remark, v.interest, v.in_group, v.last_call, c.user.id, c.user.name, extraInput(e, c.body.extra)]))!;
   return callFor(c, r.id);
+});
+/** Adds everyone from a sheet in one step, so it's all of them or none. They keep the order of the sheet. */
+on("POST", "/events/:id/calls/import", "team", async (c) => {
+  const e = await eventFor(c, c.p[0]);
+  const list = c.body.calls;
+  if (!Array.isArray(list) || !list.length) throw bad("Add at least one person.");
+  if (list.length > 2000) throw bad("Import up to 2000 people at a time.");
+  const rows = list.map((x, i) => {
+    try {
+      const v = callInput(x ?? {});
+      if (!v.phone) throw bad("Enter their contact number.");
+      return { i, ...v, extra: JSON.parse(extraInput(e, x.extra)) };
+    } catch (err) { throw err instanceof HttpError ? rowError(x, i, err) : err; }
+  });
+  const added = await q(`insert into calls (event_id, name, phone, email, remark, interest, in_group, last_call, extra, added_by, added_by_name, created_at)
+    select $1::uuid, r.name, r.phone, r.email, r.remark, r.interest, r.in_group, r.last_call, jsonb_strip_nulls(r.extra), $3::uuid, $4::text, now() - r.i * interval '1 millisecond'
+    from jsonb_to_recordset($2::jsonb) as r(i int, name text, phone text, email text, remark text, interest text, in_group boolean, last_call date, extra jsonb) returning id`,
+    [e.id, JSON.stringify(rows), c.user.id, c.user.name]);
+  return { added: added.length };
 });
 /** Only what was changed is sent. The details shared with the guest list are saved on the guest, in the same step. */
 on("PUT", "/calls/:id", "team", async (c) => {
