@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, Copy, Download, MapPin, Pencil, UserPlus } from "lucide-react";
+import { CalendarDays, Copy, Download, MapPin, Pencil, RefreshCw, Reply as ReplyIcon, UserPlus } from "lucide-react";
 import { mapEmbed, mapLink } from "../../server/maps";
 import { downloadCsv } from "../lib/csv";
 import { api, dayOf, due, imageUrl, isOver, lkr, METHODS, num, placeOf, timeOf, whenOf, type Ev, type Guest, type Payment, type Role, type User } from "./api";
@@ -237,20 +237,68 @@ export function Profile() {
   );
 }
 
+type Message = { id: string; name: string; email: string; phone: string | null; message: string; done: boolean; created_at: string;
+  replies: { id: string; body: string; by: string; at: string; inbound: boolean; from: string | null }[] };
 export function Messages() {
-  type M = { id: string; name: string; email: string; phone: string | null; message: string; done: boolean; created_at: string };
-  const [list, setList] = useState<M[] | null>(null);
+  const [list, setList] = useState<Message[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = () => api<M[]>("GET", "/messages").then(setList, (e) => setError(e.message));
-  useEffect(() => { load(); }, []);
+  const [open, setOpen] = useState<string | null>(null);
+  const mail = useSession().me!.mail;
+  const load = () => api<Message[]>("GET", "/messages").then(setList, (e) => setError(e.message));
+  // The saved messages show at once. Checking Gmail takes a few seconds, so new answers are added when they arrive.
+  const [note, setNote] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try {
+      const r = await api<{ ready: boolean; inbox?: string; added: number }>("POST", "/messages/sync", {});
+      setNote(r.ready ? null : `When someone answers your reply, it arrives in ${r.inbox}.`);
+      if (r.added) await load();
+    } catch (e) { setNote((e as Error).message); }
+    setChecking(false);
+  };
+  useEffect(() => { load(); if (mail) check(); }, []);
   return (
-    <div className="ev-narrow"><div className="ev-head"><div><h1>Messages</h1><p>From the contact form on the home page.</p></div></div>
+    <div className="ev-narrow"><div className="ev-head"><div><h1>Messages</h1><p>From the contact form on the home page.</p></div>
+      {mail && <button className="btn btn-plain btn-sm" disabled={checking} onClick={() => { load(); check(); }}><RefreshCw size={16} /> {checking ? "Checking…" : "Check for replies"}</button>}</div>
+      {note && <p className="muted small">{note}</p>}
+      {list && <ErrorBox text={error} />}
       {!list ? <p className="muted">{error ?? "Loading…"}</p> : !list.length ? <div className="ev-empty"><b>No messages yet</b></div> : list.map((m) => (
-        <div key={m.id} className={`ev-panel ${m.done ? "is-done" : ""}`}>
+        <div key={m.id} className={`ev-panel ${m.done && open !== m.id ? "is-done" : ""}`}>
           <div className="ev-line"><span><b>{m.name}</b><small>{dayOf(m.created_at)}, {timeOf(m.created_at)}</small></span>
             <button className="btn btn-plain btn-xs" onClick={() => api("POST", `/messages/${m.id}/done`, { done: !m.done }).then(load, (e) => setError(e.message))}>{m.done ? "Reopen" : "Mark done"}</button></div>
           <p className="ev-pre">{m.message}</p>
-          <p className="small"><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <> · <a href={`tel:${m.phone.replace(/[^+\d]/g, "")}`}>{m.phone}</a></>}</p></div>))}
+          <p className="small"><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <> · <a href={`tel:${m.phone.replace(/[^+\d]/g, "")}`}>{m.phone}</a></>}</p>
+          {m.replies.map((r) => <div key={r.id} className={`ev-reply ${r.inbound ? "is-in" : ""}`}><small>{r.by}{r.inbound && r.from && r.from !== m.email.toLowerCase() ? ` (${r.from})` : ""} replied, {dayOf(r.at)}, {timeOf(r.at)}</small><p className="ev-pre">{r.body}</p></div>)}
+          {open === m.id ? <Reply m={m} onClose={() => setOpen(null)} onSent={() => { setOpen(null); load(); }} />
+            : mail && <button className="btn btn-primary btn-sm ev-reply__go" onClick={() => setOpen(m.id)}><ReplyIcon size={16} /> {m.replies.length ? "Reply again" : "Reply"}</button>}
+        </div>))}
     </div>
+  );
+}
+function Reply({ m, onClose, onSent }: { m: Message; onClose: () => void; onSent: () => void }) {
+  const toast = useToast();
+  const start = `Hi ${m.name},\n\n`;
+  const [text, setText] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("POST", `/messages/${m.id}/reply`, { reply: text });
+      toast(`Reply emailed to ${m.name}`);
+      onSent();
+    } catch (x) { setError((x as Error).message); setBusy(false); }
+  }
+  return (
+    <form className="ev-reply__form" onSubmit={send}>
+      <Field label={`Reply to ${m.email}`}><textarea autoFocus rows={6} maxLength={5000} value={text} disabled={busy} onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)} /></Field>
+      <ErrorBox text={error} />
+      <div className="ev-foot"><button type="button" className="btn btn-plain btn-sm" disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary btn-sm" disabled={busy || !text.trim() || text.trim() === start.trim()}>{busy ? "Sending…" : "Send reply"}</button></div>
+    </form>
   );
 }

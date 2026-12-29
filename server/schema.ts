@@ -155,4 +155,23 @@ export const MIGRATIONS: string[][] = [
     `alter table guests drop constraint if exists guests_event_id_fkey,
        add constraint guests_event_id_fkey foreign key (event_id) references events (id) on delete cascade`,
   ],
+  [
+    // Answers emailed from the Messages page. The sender's name stays even if their account is removed later.
+    `create table message_replies (
+      id uuid primary key default gen_random_uuid(),
+      message_id uuid not null references messages (id) on delete cascade,
+      body text not null,
+      sent_by uuid references users (id) on delete set null,
+      sent_by_name text not null,
+      at timestamptz not null default now()
+    )`,
+    `create index message_replies_idx on message_replies (message_id, at)`,
+  ],
+  [
+    // What customers write back, read from the business inbox. reply_key is the secret part of a conversation's reply address.
+    `alter table messages add column if not exists reply_key text not null default left(replace(gen_random_uuid()::text, '-', ''), 20)`,
+    `alter table message_replies add column if not exists inbound boolean not null default false, add column if not exists mail_id text,
+       add column if not exists from_email text`,
+    `create unique index if not exists message_replies_mail_idx on message_replies (message_id, mail_id)`,
+  ],
 ];
