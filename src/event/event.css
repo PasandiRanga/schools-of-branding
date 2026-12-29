@@ -331,6 +331,7 @@ input:focus ~ .ev-now { display: none; }
 .ev-owe { display: grid; grid-template-columns: 1fr auto; gap: .4rem 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .ev-owe .ev-bar { grid-column: 1 / -1; }
 .ev-owe--act { grid-template-columns: 1fr auto auto; align-items: center; }
+.ev-owe--act > b { white-space: nowrap; }
 .ev-owe a, .ev-panel p a { color: var(--blue); }
 .ev-door { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; align-items: start; }
 .ev-door > .ev-stats { grid-column: 1 / -1; margin: 0; }

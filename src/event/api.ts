@@ -30,6 +30,8 @@ export type DoorGuest = {
 export type Guest = DoorGuest & {
   event_id: string; email: string | null; phone: string | null; notes: string | null; source: "added" | "import" | "walkin";
   pass_status: "none" | "sent" | "failed"; pass_sent_at: string | null; created_at: string;
+  /** Money given back after they were removed. It is not part of `paid`. */
+  refunded: number;
   /** Names of the people who registered them and checked them in. Empty for older guests. */
   added_by: string | null; checked_in_by: string | null;
   /** Set when they came from the call list. */

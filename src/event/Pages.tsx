@@ -116,7 +116,7 @@ export function Payments() {
       .then(([p, g]) => { setAll(p); setGuests(g.filter((x) => !x.removed_at)); }, (e) => setError(e.message)), [id]);
   useEffect(() => { if (id) { setAll(null); load(); } }, [id, load]);
   if (!ev || !all) return <p className="muted">{error ?? "Loading…"}</p>;
-  const save = async (done: string, method: string, path: string) => {
+  const save = async (done: string, method: "POST" | "DELETE", path: string) => {
     setBusy(true);
     try { await api(method, path, {}); toast(done); } catch (e) { toast((e as Error).message, true); }
     await load();
