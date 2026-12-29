@@ -66,34 +66,58 @@ ${e.age_limit ? `<p style="font-size:14px;color:#46515d;margin:14px 0 0">This ev
   await send(g.email, `Your entry pass for ${e.title}`, html, text, files);
 }
 
+/* ---------- the team's email template, used for everything but the pass ---------- */
+const BLUE = "#0063ba", FONT = "Poppins,Montserrat,Helvetica,Arial,sans-serif", LINK = "color:#0063ba;font-weight:bold";
+const site = () => (process.env.SITE_URL || "https://www.schoolsofbranding.lk").replace(/\/+$/, "");
+const FOLLOW: [icon: string, text: string, url?: string][] = [
+  ["facebook", "Schools of Branding", "https://www.facebook.com/schoolsofbranding"],
+  ["instagram", "Schools of Branding"],
+  ["youtube", "Schools of Branding Official"],
+];
+const CONTACT: typeof FOLLOW = [
+  ["whatsapp", "070 732 3331", "https://wa.me/94707323331"],
+  ["email", "schoolsofbranding.info@gmail.com", "mailto:schoolsofbranding.info@gmail.com"],
+  ["web", "www.schoolsofbranding.lk", "https://www.schoolsofbranding.lk"],
+];
+/** The pictures are loaded from the website (public/brand/email), so they add nothing to the size of the email. */
+function branded(title: string, inner: string) {
+  const pic = (name: string) => `${esc(site())}/brand/email/${name}.png`;
+  // Table cells side by side on a computer; on a phone each part goes on its own line.
+  const list = (head: string, rows: typeof FOLLOW, width: number) => `<div class="col" style="display:inline-block;vertical-align:middle;width:100%;max-width:${width}px;box-sizing:border-box;padding:0 0 0 14px;border-left:1px solid #ffffff;text-align:left">
+<div style="font-size:12px;line-height:18px;font-weight:bold;color:#ffffff;margin:0 0 5px">${head}</div>
+<table role="presentation" cellpadding="0" cellspacing="0">${rows.map(([icon, text, url]) => `<tr><td width="24" style="padding:3px 0"><img src="${pic(icon)}" width="16" height="16" alt="" style="display:block;border:0"></td><td style="padding:3px 0;font-size:11px;line-height:16px;color:#ffffff;white-space:nowrap">${url ? `<a href="${url}" style="color:#ffffff;text-decoration:none">${text}</a>` : text}</td></tr>`).join("")}</table></div>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title>
+<style>@media (max-width:599px){.col{max-width:230px!important;border-left:0!important;padding:0!important;margin:9px 0!important}.body{padding:28px 22px 30px!important}}</style></head>
+<body style="margin:0;padding:0;background:#ffffff;color:#141b24;font-family:${FONT}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" style="max-width:600px;background:#ffffff" cellpadding="0" cellspacing="0">
+<tr><td align="center" style="padding:26px 20px 22px"><a href="https://www.schoolsofbranding.lk"><img src="${pic("logo")}" width="252" height="100" alt="Schools of Branding" style="display:block;border:0;height:auto;font-size:24px;font-weight:bold;color:${BLUE}"></a></td></tr>
+<tr><td style="height:13px;line-height:13px;font-size:0;background:${BLUE}">&nbsp;</td></tr>
+<tr><td style="height:12px;line-height:12px;font-size:0;background:#ffcc00">&nbsp;</td></tr>
+<tr><td class="body" background="${pic("pattern")}" style="background:#ffffff url('${pic("pattern")}') 0 0/300px 300px repeat;padding:36px 60px 40px;font-size:16px;line-height:1.65;text-align:left;color:#141b24;word-break:break-word">
+<h1 style="font-size:25px;line-height:1.3;font-weight:bold;color:#000000;margin:0 0 20px">${esc(title)}</h1>
+${inner}
+</td></tr>
+<tr><td align="center" bgcolor="${BLUE}" style="background:${BLUE};padding:20px 10px;font-size:0;text-align:center">
+<div class="col" style="display:inline-block;vertical-align:middle;width:100%;max-width:164px;box-sizing:border-box;padding:0 14px 0 0;text-align:left"><img src="${pic("logo-white")}" width="136" alt="Schools of Branding" style="display:block;border:0;height:auto;font-size:16px;color:#ffffff"></div>${list("Follow Us On", FOLLOW, 200)}${list("Contact Us", CONTACT, 216)}
+</td></tr></table></td></tr></table></body></html>`;
+}
+const para = (inner: string) => `<p style="margin:0 0 16px">${inner}</p>`;
+
 export const sendAnnouncement = (g: Row, e: Row, subject: string, message: string) =>
-  send(g.email, subject, page(`<h1 style="font-size:26px;margin:0 0 6px">${esc(subject)}</h1>
-<p style="font-size:15px;color:#46515d;margin:0 0 22px">${esc(e.title)} · ${esc(whenText(e))}</p>
-<div style="background:#fff;border-radius:18px;padding:22px;text-align:left;font-size:16px;line-height:1.6">Hi ${esc(g.name)},<br><br>${lines(message)}</div>`),
-  `Hi ${g.name},\n\n${message}\n\n${e.title}\nSchools of Branding`);
+  send(g.email, subject, branded(subject, `${para(`<strong>${esc(e.title)}</strong><br>${esc(whenText(e))}`)}${para(`Hi ${esc(g.name)},`)}${para(lines(message))}`),
+    `Hi ${g.name},\n\n${message}\n\n${e.title}\nSchools of Branding`);
 
 /** A contact form message, sent to the business inbox. Pressing Reply there answers the visitor. */
 export const sendContact = (m: { name: string; email: string; phone: string | null; message: string }) =>
   send(process.env.CONTACT_EMAIL || "schoolsofbranding.info@gmail.com", `Website message from ${m.name}`,
-    page(`<h1 style="font-size:26px;margin:0 0 18px">New message from the website</h1>
-<div style="background:#fff;border-radius:18px;padding:22px;text-align:left;font-size:16px;line-height:1.6"><strong>${esc(m.name)}</strong><br>
-<a href="mailto:${esc(m.email)}" style="color:#1b75bc">${esc(m.email)}</a>${m.phone ? `<br>${esc(m.phone)}` : ""}<br><br>${lines(m.message)}</div>
-<p style="font-size:14px;color:#46515d;margin:18px 0 0">Reply to this email to answer ${esc(m.name)}.</p>`),
+    branded("New message from the website", `${para(`<strong>${esc(m.name)}</strong><br><a href="mailto:${esc(m.email)}" style="${LINK}">${esc(m.email)}</a>${m.phone ? `<br>${esc(m.phone)}` : ""}`)}${para(lines(m.message))}${para(`Reply to this email to answer ${esc(m.name)}.`)}`),
     `${m.name}\n${m.email}${m.phone ? `\n${m.phone}` : ""}\n\n${m.message}`, [], { name: m.name, address: m.email });
 
 /**
- * Invites and password resets. Written like a normal letter with one visible link, and the same words
- * in both versions: a short note with a big button looks like phishing and lands in spam.
+ * Invites and password resets. Inside the template it is still written like a normal letter, with the full link
+ * showing and the same words in both versions: a short note with a big button looks like phishing and lands in spam.
  */
-export function sendLink(to: string, subject: string, before: string[], url: string, after: string[]) {
-  const sign = ["Schools of Branding", "Phone: 070 732 3331"];
-  const p = (inner: string) => `<p style="margin:0 0 16px">${inner}</p>`;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:20px;color:#141b24;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6"><div style="max-width:560px">
-${before.map((x) => p(esc(x))).join("\n")}
-${p(`<a href="${esc(url)}" style="color:#1b75bc;word-break:break-all">${esc(url)}</a>`)}
-${after.map((x) => p(esc(x))).join("\n")}
-${p(sign.map(esc).join("<br>"))}
-</div></body></html>`;
-  return send(to, subject, html, [...before, url, ...after, sign.join("\n")].join("\n\n"));
-}
+export const sendLink = (to: string, subject: string, before: string[], url: string, after: string[]) =>
+  send(to, subject, branded(subject, [...before.map((x) => para(esc(x))), para(`<a href="${esc(url)}" style="${LINK};word-break:break-all">${esc(url)}</a>`), ...after.map((x) => para(esc(x))), para("Schools of Branding")].join("\n")),
+    [...before, url, ...after, "Schools of Branding\nPhone: 070 732 3331"].join("\n\n"));
