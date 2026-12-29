@@ -33,6 +33,16 @@ Then redeploy.
 
 Open `/setup` on the live site, enter the setup code, your name, email and a new password. The page closes itself after the first admin exists. This first account is the **main admin**: the only one that can remove accounts or change roles. Add admins and team members from **Admin area > Team**.
 
+## 5. Connect Google Sheets (free, for the Export button)
+
+1. Open https://console.cloud.google.com with the business Gmail and create a project called "Schools of Branding".
+2. Search for **Google Drive API** and press **Enable**.
+3. Open **Google Auth Platform**, press **Get started** and fill in the app name and email. For **Audience** choose **External**.
+4. Under **Audience**, press **Publish app**. The site only asks for access to the files it makes itself, so Google doesn't need to review it.
+5. Under **Clients**, press **Create client** and choose **Web application**. Under **Authorized JavaScript origins** add `https://www.schoolsofbranding.lk` and `https://schools-of-branding.vercel.app` (and `http://localhost:5173` to try it on your computer). Leave the redirect URIs empty.
+6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). The client secret is not needed.
+7. In Vercel add `VITE_GOOGLE_CLIENT_ID` with that value, then redeploy.
+
 ## Day to day
 
 1. **New event**: poster, name, date, place, price and capacity, then publish.
