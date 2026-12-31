@@ -1,9 +1,10 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, CircleCheck, ExternalLink, FileText, ImageIcon, Paperclip, Phone, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { CalendarCheck, CircleCheck, ExternalLink, FileText, ImageIcon, Paperclip, Phone, Plus, Trash2, Undo2, UserCheck, UserPlus, Wallet, X } from "lucide-react";
 import { isBuiltIn, isFile, type CallField } from "../../server/callfields";
 import { ACCEPT, readyFile, type Ready } from "../lib/upload";
-import { dayOf, fileUrl, num, type Call } from "./api";
+import { dayOf, due, fileUrl, lkr, num, type Call } from "./api";
+import { Money } from "./Pay";
 
 export const digits = (s?: string | null) => (s ?? "").replace(/\D/g, "").slice(-9);
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" }); // 2027-01-16
@@ -141,8 +142,21 @@ function Cell({ k, f, save }: { k: Call; f: CallField; save: Act["save"] }) {
   );
 }
 
-export type Act = { save: (id: string, c: object) => Promise<Call>; upload: (id: string, field: string, file: Ready) => Promise<Call>; unfile: (id: string, field: string) => Promise<Call>; toGuests: (k: Call) => void; remove: (k: Call) => void };
-export const CallRow = memo(function CallRow({ k, columns, act, base, closed, found }: { k: Call; columns: CallField[]; act: Act; base: string; closed: boolean; found: boolean }) {
+export type Act = { save: (id: string, c: object) => Promise<Call>; upload: (id: string, field: string, file: Ready) => Promise<Call>; unfile: (id: string, field: string) => Promise<Call>; toGuests: (k: Call) => void; pay: (k: Call) => void; remove: (k: Call) => void };
+/** What they have paid, straight from the guest list. Pressing it records a payment. */
+function PayCell({ k, act, base, closed, price }: { k: Call; act: Act; base: string; closed: boolean; price: number }) {
+  const g = k.guest_id ? { price: k.price!, paid: k.paid } : null;
+  const what = !g ? <span className="ev-paycell__add"><Wallet size={15} /> Add payment</span> : k.guest_removed ? <span>{k.paid > 0 ? `${lkr(k.paid)} paid` : "Nothing paid"}</span> : <Money g={g} />;
+  const label = `Payment, ${k.name}`;
+  return (
+    <td data-l="Payment" className="is-pay">
+      {!g && !price ? <span className="ev-paycell">Free</span>
+        : g && (k.guest_removed || closed || !due(g)) ? <Link className="ev-paycell" to={`${base}/guests?g=${k.guest_id}`} title="Open in the guest list">{what}</Link>
+        : <button type="button" className="ev-paycell" disabled={closed} aria-label={g ? undefined : label} title="Record a payment" onClick={() => act.pay(k)}>{what}</button>}
+    </td>
+  );
+}
+export const CallRow = memo(function CallRow({ k, columns, act, base, closed, found, price, paying }: { k: Call; columns: CallField[]; act: Act; base: string; closed: boolean; found: boolean; price: number; paying: boolean }) {
   const row = useRef<HTMLTableRowElement>(null);
   useEffect(() => { // opened from the guest list
     if (!found) return;
@@ -151,17 +165,20 @@ export const CallRow = memo(function CallRow({ k, columns, act, base, closed, fo
   }, [found]);
   return (
     <tr ref={row} className={found ? "is-found" : ""}>
-      {columns.map((f) => (isFile(f) ? <FileCell key={f.id} k={k} f={f} act={act} /> : <Cell key={f.id} k={k} f={f} save={act.save} />))}
+      {columns.map((f) => <Fragment key={f.id}>{isFile(f) ? <FileCell k={k} f={f} act={act} /> : <Cell k={k} f={f} save={act.save} />}
+        {paying && f.id === "phone" && <PayCell k={k} act={act} base={base} closed={closed} price={price} />}</Fragment>)}
       <td data-l="Added by" className="is-by">{k.added_by}</td>
-      <td data-l="Guest list" className="is-act">{k.guest_id ? <Link className={`ev-onlist ${k.guest_removed ? "is-off" : ""}`} to={`${base}/guests?g=${k.guest_id}`} title="Open in the guest list">{k.guest_removed ? "Removed guest" : <><CircleCheck size={17} /> Guest No. {num(k.guest_number!)}</>}</Link>
-        : <button className="btn btn-sm btn-quiet" disabled={closed} onClick={() => act.toGuests(k)}><UserPlus size={16} /> Add to guests</button>}</td>
+      <td data-l="Guest list" className="is-act">{k.guest_id && !k.guest_removed ? <Link className="ev-onlist" to={`${base}/guests?g=${k.guest_id}`} title="Open in the guest list"><CircleCheck size={17} /> Guest No. {num(k.guest_number!)}</Link>
+        : <span className="ev-guestact">{k.guest_id && <Link className="ev-onlist is-off" to={`${base}/guests?g=${k.guest_id}`} title="Open in the guest list">Removed guest</Link>}
+          <button className="btn btn-sm btn-quiet" disabled={closed} title={k.twin ? `${k.twin.name} on the guest list has the same contact` : undefined} onClick={() => act.toGuests(k)}>
+            {k.twin ? <><UserCheck size={16} /> Same guest?</> : k.guest_id ? <><Undo2 size={16} /> Put back</> : <><UserPlus size={16} /> Add to guests</>}</button></span>}</td>
       <td className="is-del"><button className="icon-btn icon-btn-sm" onClick={() => act.remove(k)} aria-label={`Remove ${k.name} from the call list`} title="Remove"><Trash2 size={16} /></button></td>
     </tr>
   );
 });
 
 /** The empty row at the top. Enter or Save person saves it, and so does moving on to something else once it has a name and a number. */
-export function NewRow({ columns, calls, open, onAdd, onClose }: { columns: CallField[]; calls: Call[]; open: number; onAdd: (body: object, files: Record<string, Ready>) => Promise<unknown>; onClose: () => void }) {
+export function NewRow({ columns, calls, open, paying, onAdd, onClose }: { columns: CallField[]; calls: Call[]; open: number; paying: boolean; onAdd: (body: object, files: Record<string, Ready>) => Promise<unknown>; onClose: () => void }) {
   const blank = () => Object.fromEntries(columns.map((f) => [f.id, f.id === "in_group" ? "no" : ""]));
   const [v, setV] = useState<Record<string, string>>(blank);
   const [files, setFiles] = useState<Record<string, Ready>>({}); // sent once the person is saved
@@ -191,18 +208,18 @@ export function NewRow({ columns, calls, open, onAdd, onClose }: { columns: Call
   return (
     <>
       <tr ref={row} className={`ev-newrow ${open || typed ? "is-open" : ""}`} onBlur={leave} aria-label="New person">
-        {columns.map((f) => isFile(f) ? <td key={`${f.id}${round}`} data-l={f.label} data-f={f.id} className={kind(f)}><FileBox f={f} who="new person" busy={busy && Boolean(files[f.id])} problem={null} file={files[f.id]} onPick={(r) => setFiles((o) => ({ ...o, [f.id]: r }))} onRemove={() => setFiles(({ [f.id]: _, ...o }) => o)} /></td> : (
-          <td key={f.id} data-l={f.label} data-f={f.id} className={kind(f)}><span className="ev-cell">{f.id === "name" && <Plus className="ev-plus" size={17} />}
+        {columns.map((f) => <Fragment key={f.id}>{isFile(f) ? <td key={`${f.id}${round}`} data-l={f.label} data-f={f.id} className={kind(f)}><FileBox f={f} who="new person" busy={busy && Boolean(files[f.id])} problem={null} file={files[f.id]} onPick={(r) => setFiles((o) => ({ ...o, [f.id]: r }))} onRemove={() => setFiles(({ [f.id]: _, ...o }) => o)} /></td> : (
+          <td data-l={f.label} data-f={f.id} className={kind(f)}><span className="ev-cell">{f.id === "name" && <Plus className="ev-plus" size={17} />}
             <Field f={f} who="new person" value={v[f.id] ?? ""} bad={error?.id === f.id} hint={f.id === "name" ? "Add a person" : f.id === "phone" ? "07X XXX XXXX" : undefined}
               onChange={(x) => { setV((o) => ({ ...o, [f.id]: x })); setError(null); }}
               onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.tagName !== "SELECT" && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(true); } }} />
             {f.id === "last_call" && v.last_call !== today() && <button type="button" className="ev-now" onClick={() => setV((o) => ({ ...o, last_call: today() }))}>Today</button>}
-          </span></td>))}
+          </span></td>)}{paying && f.id === "phone" && <td className="is-by" />}</Fragment>)}
         <td className="is-by" />
         <td className="is-act"><button className="btn btn-sm btn-primary" disabled={busy} onClick={() => add(true)}>{busy ? "Saving…" : "Save person"}</button></td>
         <td className="is-del">{(typed || open > 0) && <button className="icon-btn icon-btn-sm" onClick={() => { setV(blank()); setFiles({}); setRound((n) => n + 1); setError(null); onClose(); }} aria-label="Clear the new row" title="Clear"><X size={16} /></button>}</td>
       </tr>
-      {(error || twin) && <tr className="ev-rowsay"><td colSpan={columns.length + 3}><span role="alert" className={error ? "ev-bad" : ""}>{error?.text ?? `${twin!.name} is already on the call list with the same contact.`}</span></td></tr>}
+      {(error || twin) && <tr className="ev-rowsay"><td colSpan={columns.length + (paying ? 4 : 3)}><span role="alert" className={error ? "ev-bad" : ""}>{error?.text ?? `${twin!.name} is already on the call list with the same contact.`}</span></td></tr>}
     </>
   );
 }

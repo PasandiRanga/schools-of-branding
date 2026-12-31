@@ -36,16 +36,23 @@ export type Guest = DoorGuest & {
   added_by: string | null; checked_in_by: string | null;
   /** Set when they came from the call list. */
   call: Pick<Call, "id" | "interest" | "in_group" | "last_call" | "extra" | "files"> | null;
+  /** Files they had on the call list, kept after they were taken off it. */
+  kept_files: (CallFile & { label: string })[];
 };
 /** Someone to call before an event. Name, phone, email and remark are the guest's own once they are on the guest list. */
 export type Call = {
   id: string; guest_id: string | null; guest_number: number | null; guest_removed: boolean; name: string; phone: string | null; email: string | null;
   interest: "yes" | "no" | null; remark: string | null; last_call: string | null; in_group: boolean; added_by: string; created_at: string;
+  /** The guest's own price and payments. The price is empty until they are on the guest list. */
+  price: number | null; paid: number;
   /** Answers to the fields an admin added to this event, by field id. */
   extra: Record<string, string | null>;
   /** What is in the upload fields, by field id. */
   files: Record<string, CallFile>;
+  /** A guest with the same contact but another name, so the team is asked if it is the same person. */
+  twin?: Twin | null;
 };
+export type Twin = { id: string; name: string; number: number; taken: boolean };
 export type CallFile = { id: string; name: string; type: string };
 /** Opens only for people who are logged in and may see the call list. */
 export const fileUrl = (f: CallFile) => `/api/call-files/${f.id}`;

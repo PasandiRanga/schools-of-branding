@@ -122,31 +122,34 @@ export function Payments() {
     await load();
     setBusy(false);
   };
+  const cancelled = ev.status === "cancelled"; // nobody is coming, so everyone who paid gets it back
+  const why = cancelled ? "This event is cancelled, so everyone who paid gets their money back." : "They paid and were then removed.";
   // A refunded payment stays under Not coming, even if the guest is put back later and pays again.
   const coming = all.filter((p) => !p.removed_at && !p.refunded_at);
   const removed = all.filter((p) => p.removed_at || p.refunded_at).sort((a, b) => (b.removed_at ?? "").localeCompare(a.removed_at ?? ""));
   // One line for each person, however many times they paid.
-  const refunds = [...removed.filter((p) => !p.refunded_at).reduce((m, p) => m.set(p.guest_id!, { ...p, amount: (m.get(p.guest_id!)?.amount ?? 0) + p.amount }), new Map<string, Payment>()).values()];
+  const refunds = [...(cancelled ? all : removed).filter((p) => !p.refunded_at).reduce((m, p) => m.set(p.guest_id!, { ...p, amount: (m.get(p.guest_id!)?.amount ?? 0) + p.amount }), new Map<string, Payment>()).values()];
   const toRefund = refunds.reduce((n, p) => n + p.amount, 0);
   const guestsNote = (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`;
   const list = gone ? removed : coming;
   const people = new Set(removed.map((p) => p.guest_id)).size;
   const total = list.reduce((n, p) => n + p.amount, 0);
-  const owe = guests.filter((g) => due(g) > 0);
+  const owe = cancelled ? [] : guests.filter((g) => due(g) > 0);
+  const refunded = all.filter((p) => p.refunded_at).reduce((n, p) => n + p.amount, 0);
   return (
     <>
       <div className="ev-head"><div><h1>Payments</h1><p>{ev.title}</p></div>
         <button className="btn btn-md btn-soft" disabled={!list.length} onClick={() => downloadCsv(gone ? "payments not coming.csv" : "payments.csv", [["Date", "Number", "Guest", "Amount (LKR)", "Paid by", "Taken by", ...(gone ? ["Phone", "Removed on", "Refunded on", "Refunded by"] : [])],
-          ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by, ...(gone ? [p.phone, p.removed_at ? dayOf(p.removed_at) : "Back on the list", p.refunded_at ? dayOf(p.refunded_at) : "", p.refunded_by_name] : [])])])}><Download size={16} /> Export</button></div>
+          ...list.map((p) => [`${dayOf(p.at)} ${timeOf(p.at)}`, num(p.number!), p.guest, p.amount, METHODS[p.method], p.taken_by, ...(gone ? [p.phone, p.removed_at ? dayOf(p.removed_at) : cancelled ? "Event cancelled" : "Back on the list", p.refunded_at ? dayOf(p.refunded_at) : "", p.refunded_by_name] : [])])])}><Download size={16} /> Export</button></div>
       <div className="ev-tabs">
         <button className={gone ? "" : "is-on"} onClick={() => setParams({}, { replace: true })}>Payments <em>{coming.length}</em></button>
         <button className={gone ? "is-on" : ""} onClick={() => setParams({ tab: "removed" }, { replace: true })}>Not coming <em>{people}</em></button>
       </div>
-      {gone && removed.length > 0 && <p className="muted" style={{ marginBottom: "1rem" }}>These people paid and were then taken off the guest list. Their money is not in the totals under Payments.</p>}
+      {gone && removed.length > 0 && <p className="muted" style={{ marginBottom: "1rem" }}>These people paid and {cancelled ? "got their money back or were" : "were then"} taken off the guest list. Their money is not in the totals under Payments.</p>}
       {(!gone || removed.length > 0) && <div className="ev-stats">
-        {gone ? <><Stat label="To refund" value={lkr(toRefund)} note={guestsNote(refunds.length)} /><Stat label="Refunded" value={lkr(total - toRefund)} /></> : <>
+        {gone ? <><Stat label="To refund" value={lkr(toRefund)} note={guestsNote(refunds.length)} /><Stat label="Refunded" value={lkr(refunded)} /></> : <>
           <Stat label="Collected" value={lkr(total)} />
-          <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={guestsNote(owe.length)} />
+          {!cancelled && <Stat label="Balance to collect" value={lkr(owe.reduce((n, g) => n + due(g), 0))} note={guestsNote(owe.length)} />}
           <Stat label="To refund" value={lkr(toRefund)} note={guestsNote(refunds.length)} /></>}
         {!gone && (Object.keys(METHODS) as (keyof typeof METHODS)[]).map((m) => [m, list.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0)] as const).filter(([, n]) => n > 0)
           .map(([m, n]) => <Stat key={m} label={METHODS[m]} value={lkr(n)} />)}
@@ -155,10 +158,10 @@ export function Payments() {
         <div className="ev-table"><table><thead><tr><th>Guest</th><th>Amount</th><th>Paid by</th><th>When</th><th>Taken by</th>{gone && <><th>Removed on</th><th>Refund</th></>}</tr></thead>
           <tbody>{list.map((p) => <tr key={p.id}><td data-l="Guest"><span>{gone ? <Link className="linklike" to={`/admin/e/${ev.id}/guests?g=${p.guest_id}`}>{p.guest}</Link> : <b>{p.guest}</b>} <span className="muted">{num(p.number!)}</span></span></td><td data-l="Amount">{lkr(p.amount)}</td>
             <td data-l="Paid by">{METHODS[p.method]}</td><td data-l="When">{dayOf(p.at)}, {timeOf(p.at)}</td><td data-l="Taken by">{p.taken_by ?? "Removed account"}</td>
-            {gone && <><td data-l="Removed on">{p.removed_at ? dayOf(p.removed_at) : "Back on the list"}</td><td data-l="Refund">{!p.refunded_at ? <span className="ev-state is-part">To refund</span> : <span><span className="ev-state is-good">Refunded</span> {dayOf(p.refunded_at)}{p.refunded_by_name && ` by ${p.refunded_by_name}`}
-              {p.removed_at && <> <button className="linklike" disabled={busy} onClick={() => confirm(`Undo this refund of ${lkr(p.amount)}? It goes back to To refund.`) && save("Refund undone", "DELETE", `/payments/${p.id}/refund`)}>Undo</button></>}</span>}</td></>}</tr>)}</tbody></table></div>
+            {gone && <><td data-l="Removed on">{p.removed_at ? dayOf(p.removed_at) : cancelled ? "Event cancelled" : "Back on the list"}</td><td data-l="Refund">{!p.refunded_at ? <span className="ev-state is-part">To refund</span> : <span><span className="ev-state is-good">Refunded</span> {dayOf(p.refunded_at)}{p.refunded_by_name && ` by ${p.refunded_by_name}`}
+              {(p.removed_at || cancelled) && <> <button className="linklike" disabled={busy} onClick={() => confirm(`Undo this refund of ${lkr(p.amount)}? It goes back to To refund.`) && save("Refund undone", "DELETE", `/payments/${p.id}/refund`)}>Undo</button></>}</span>}</td></>}</tr>)}</tbody></table></div>
       )}
-      {refunds.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>To refund</h2><p className="muted">They paid and were then removed. Return the money yourself, then mark it here.</p>
+      {refunds.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>To refund</h2><p className="muted">{why} Return the money yourself, then mark it here.</p>
         {refunds.map((p) => <div key={p.guest_id} className="ev-owe ev-owe--act"><span><Link className="linklike" to={`/admin/e/${ev.id}/guests?g=${p.guest_id}`}>{p.guest}</Link> {p.phone && <a href={`tel:${p.phone.replace(/[^+\d]/g, "")}`}>{p.phone}</a>}</span><b>{lkr(p.amount)}</b>
           <button className="btn btn-sm btn-soft" disabled={busy} onClick={() => confirm(`Mark ${lkr(p.amount)} as refunded to ${p.guest}? This only records it. It doesn't send any money.`) && save("Marked as refunded", "POST", `/guests/${p.guest_id}/refund`)}>Mark refunded</button></div>)}</div>}
       {!gone && owe.length > 0 && <div className="ev-panel" style={{ marginTop: "1.2rem" }}><h2>Still to pay</h2>

@@ -4,7 +4,8 @@ import jsQR from "jsqr";
 import { Camera, Check, Flashlight, UserPlus, WifiOff, X } from "lucide-react";
 import { api, ApiError, doorDay, doorSay, due, lkr, num, payState, timeOf, type DoorGuest, type Ev, type Method } from "./api";
 import { ErrorBox, Field, Modal, useBase, useSession, useToast } from "./ui";
-import { MethodField, matches } from "./Guests";
+import { matches } from "./Guests";
+import { MethodField } from "./Pay";
 import { useEvent, useEvents } from "./Shell";
 
 type Verdict = { verdict: "in" | "already" | "pending" | "removed" | "other_event" | "unknown" | "cancelled" | "not_today"; guest?: DoorGuest };
