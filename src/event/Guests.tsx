@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Ban, Check, Download, Mail, MailCheck, MailWarning, MessageCircle, Pencil, Search, Share2, Upload, UserPlus, Users } from "lucide-react";
-import { api, ApiError, dayOf, doorDay, doorSay, due, lkr, METHODS, num, payState, timeOf, type DoorGuest, type Ev, type Guest, type Method, type Payment } from "./api";
+import { api, ApiError, dayOf, doorDay, doorSay, due, lkr, METHODS, num, payState, timeOf, fileUrl, type Call, type DoorGuest, type Ev, type Guest, type Method, type Payment } from "./api";
 import { download, passFile, passText, toBase64, waNumber } from "./pass";
 import { Bar, ErrorBox, Field, Modal, useSession, useToast } from "./ui";
 import { useEvent, useEvents } from "./Shell";
 import { CallNotes } from "./Calls";
+import { MethodField, Money, usePaid } from "./Pay";
 import Export, { type Column } from "./Export";
 import ImportSheet, { sameAs } from "./ImportSheet";
 import type { Target } from "./importList";
@@ -21,13 +22,6 @@ export const matches = (g: { name: string; number: number; code: string; phone?:
   return `${g.name} ${g.email ?? ""} ${g.code}`.toLowerCase().includes(t) || (digits.length > 5 && (g.phone ?? "").replace(/\D/g, "").includes(digits));
 };
 const passLabel = (g: Guest) => g.removed_at ? "Removed" : g.pass_status === "sent" ? "Emailed" : g.pass_status === "failed" ? "Email failed" : "Not emailed";
-/** What the guest has paid and still owes, in words and amounts. */
-function Money({ g }: { g: Guest }) {
-  const owed = due(g);
-  if (g.price === 0) return <span>Free</span>;
-  if (!owed) return <span>Paid in full<small>{lkr(g.price)}</small></span>;
-  return <span>{g.paid > 0 ? `${lkr(g.paid)} paid` : "Nothing paid"}<small className="ev-due">{lkr(owed)} due</small></span>;
-}
 function PassState({ g }: { g: Guest }) {
   const failed = !g.removed_at && g.pass_status === "failed";
   const Icon = g.removed_at ? Ban : failed ? MailWarning : g.pass_status === "sent" ? MailCheck : Mail;
@@ -186,30 +180,36 @@ function List({ ev }: { ev: Ev }) {
   );
 }
 
-const PAY = [["none", "Not paid"], ["half", "Half"], ["full", "Full"], ["other", "Other amount"]] as const;
 function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; onClose: () => void; onAdded: (id: string) => void }) {
   const toast = useToast();
   const { me } = useSession();
   const [f, setF] = useState({ name: "", email: "", phone: "", notes: "", price: String(ev.price || "") });
-  const [pay, setPay] = useState<(typeof PAY)[number][0]>("none");
-  const [other, setOther] = useState("");
-  const [method, setMethod] = useState<Method>("bank_transfer");
   const [send, setSend] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const price = Number(f.price) || 0;
-  const paid = price === 0 || pay === "none" ? 0 : pay === "full" ? price : pay === "half" ? Math.round(price * 50) / 100 : Number(other) || 0;
+  const { paid, method, box } = usePaid(price);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const digits = (s: string) => s.replace(/\D/g, "").slice(-9);
-  const twin = guests.find((g) => !g.removed_at && ((digits(f.phone).length === 9 && digits(g.phone ?? "") === digits(f.phone)) || (f.email && g.email === f.email.trim().toLowerCase())));
+  const alike = (p: { phone: string | null; email: string | null }) => (digits(f.phone).length === 9 && digits(p.phone ?? "") === digits(f.phone)) || Boolean(f.email && p.email === f.email.trim().toLowerCase());
+  const twin = guests.find((g) => !g.removed_at && alike(g));
+  const gone = twin ? undefined : guests.find((g) => g.removed_at && alike(g));
+  // Someone on the call list who isn't a guest yet. The same name is connected by itself, for another name they are asked.
+  const [calls, setCalls] = useState<Call[]>([]);
+  const [same, setSame] = useState<string | null>(null);
+  useEffect(() => { api<Call[]>("GET", `/events/${ev.id}/calls`).then(setCalls, () => {}); }, [ev.id]);
+  const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  const waiting = calls.filter((k) => (!k.guest_id || k.guest_removed) && alike(k));
+  const called = waiting.find((k) => plain(k.name) === plain(f.name)) ?? waiting[0];
+  const named = called && plain(called.name) === plain(f.name);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const [{ id }] = await api<{ id: string }[]>("POST", `/events/${ev.id}/guests`, { guests: [{ ...f, price, paid, method: paid ? method : undefined }], force: full });
+      const [{ id }] = await api<{ id: string }[]>("POST", `/events/${ev.id}/guests`, { guests: [{ ...f, price, paid, method: paid ? method : undefined }], call: called && same === called.id ? called.id : undefined, force: full });
       onAdded(id);
       if (f.email && send && me!.mail) {
         const g = (await api<Guest[]>("GET", `/events/${ev.id}/guests`)).find((x) => x.id === id)!;
@@ -231,16 +231,11 @@ function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; o
           <Field label="Email (optional)"><input type="email" maxLength={200} autoComplete="off" value={f.email} onChange={set("email")} /></Field>
         </div>
         {twin && <div className="alert alert-warn">{twin.name} (No. {num(twin.number)}) is already on the list with the same contact.</div>}
+        {gone && <div className="alert alert-warn">{gone.name} (No. {num(gone.number)}) was on the list with the same contact and was removed. If it's the same person, <button type="button" className="linklike" onClick={() => onAdded(gone.id)}>open them and put them back</button>, so they keep their number and payments.</div>}
+        {called && f.name.trim() && (named ? <div className="alert alert-info">{called.name} is on the call list. The two are connected when you add them.</div>
+          : <div className="alert alert-info"><p>{called.name} on the call list has the same contact.</p><label className="checkbox"><input type="checkbox" checked={same === called.id} onChange={(e) => setSame(e.target.checked ? called.id : null)} /> It's the same person, connect them</label></div>)}
         {me!.user!.role === "admin" && <Field label="Price (LKR)" hint="Change it to give a discount. 0 means free."><input type="number" min={0} step="0.01" inputMode="decimal" value={f.price} placeholder="0" onChange={set("price")} /></Field>}
-        {price > 0 && (
-          <fieldset className="ev-pay"><legend>Paid so far</legend>
-            <div className="ev-seg">{PAY.map(([k, l]) => <label key={k}><input type="radio" name="pay" checked={pay === k} onChange={() => setPay(k)} /><span>{l}</span></label>)}</div>
-            {pay !== "none" && <div className="field-row">
-              <Field label="Amount received (LKR)"><input type="number" min={0.01} max={price} step="0.01" inputMode="decimal" required readOnly={pay !== "other"} value={pay === "other" ? other : paid} onChange={(e) => setOther(e.target.value)} /></Field>
-              <MethodField value={method} onChange={setMethod} /></div>}
-            <p className="ev-sum"><span>Paid <b>{lkr(paid)}</b></span><span>Balance <b>{lkr(Math.max(0, price - paid))}</b></span></p>
-          </fieldset>
-        )}
+        {box}
         <Field label="Notes (optional)"><input maxLength={1000} autoComplete="off" value={f.notes} onChange={set("notes")} /></Field>
         {f.email && me!.mail ? <label className="checkbox"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> Email the pass now</label>
           : <p className="muted small">{f.email ? "Pass emails are off, so send it from their row." : "No email? You can still download their pass or send it on WhatsApp."}</p>}
@@ -251,10 +246,6 @@ function AddGuest({ ev, guests, onClose, onAdded }: { ev: Ev; guests: Guest[]; o
     </Modal>
   );
 }
-export const MethodField = ({ value, onChange }: { value: Method; onChange: (m: Method) => void }) => (
-  <Field label="Paid by"><select value={value} onChange={(e) => onChange(e.target.value as Method)}>{Object.entries(METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-);
-
 const NEEDED = ["name"];
 function Import({ ev, guests, admin, onClose, onDone }: { ev: Ev; guests: Guest[]; admin: boolean; onClose: () => void; onDone: (n: number) => void }) {
   const [method, setMethod] = useState<Method>("bank_transfer");
@@ -310,6 +301,16 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
   const phone = canShare && window.matchMedia("(pointer: coarse)").matches;
   const chat = g.phone ? `https://wa.me/${waNumber(g.phone)}?text=${encodeURIComponent(passText(g, ev))}` : "";
   const off = Boolean(g.removed_at) || ev.status === "cancelled";
+  const back = () => run("back", async () => {
+    const go = (force: boolean) => api("POST", `/guests/${g.id}/restore`, { force });
+    try { await go(false); } catch (e) {
+      if (!(e instanceof ApiError && e.data.full)) throw e;
+      if (!confirm(`${e.message} Put ${g.name} back anyway?`)) return;
+      await go(true);
+    }
+    toast(`${g.name} is back on the guest list`);
+    reload();
+  });
   const owed = due(g);
 
   return (
@@ -317,14 +318,14 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
       {g.checked_in_at ? (
         <div className="ev-arrived"><Check size={20} /><span><b>Checked in</b><small>{dayOf(g.checked_in_at)}, {timeOf(g.checked_in_at)}{g.checked_in_by ? ` by ${g.checked_in_by}` : ""}</small></span>
           {!off && <button className="btn btn-sm btn-soft" onClick={() => onTick(false)}>Undo check in</button>}</div>
-      ) : g.removed_at && <p className="muted">Removed. This pass no longer works.</p>}
+      ) : g.removed_at && <div className="alert alert-warn ev-send"><span>Removed from the guest list. This pass no longer works.</span>{ev.status !== "cancelled" && <button className="btn btn-sm btn-primary" disabled={busy === "back"} onClick={back}>Put back</button>}</div>}
       {!off && !g.checked_in_at && <button className="btn btn-lg btn-accent btn-block" onClick={() => onTick(true)}>Check in now</button>}
 
       <section className="ev-box"><h3>Payment <span className={`ev-state ${payState(g)[1]}`}>{payState(g)[0]}</span></h3>
         {g.price > 0 && <><Bar value={g.paid} max={g.price} /><p className="ev-sum"><span>Price <b>{lkr(g.price)}</b></span><span>Paid <b>{lkr(g.paid)}</b></span><span>Balance <b>{lkr(owed)}</b></span></p></>}
         {payments.map((p) => <div key={p.id} className="ev-line small"><span>{lkr(p.amount)}, {METHODS[p.method].toLowerCase()}<small>{dayOf(p.at)}, {timeOf(p.at)}{p.taken_by ? ` by ${p.taken_by}` : ""}</small>{p.refunded_at && <small>Refunded {dayOf(p.refunded_at)}{p.refunded_by_name ? ` by ${p.refunded_by_name}` : ""}</small>}</span>
           {admin && !p.refunded_at && <button className="linklike" onClick={() => confirm(`Remove this payment of ${lkr(p.amount)}?`) && run("del", async () => { await api("DELETE", `/payments/${p.id}`); reload(); }, "Payment removed")}>Remove</button>}</div>)}
-        {owed > 0 && !g.removed_at && (
+        {owed > 0 && !off && (
           <form className="ev-payform" onSubmit={(e) => { e.preventDefault(); run("pay", async () => { onChange(await api<Guest>("POST", `/guests/${g.id}/payment`, { amount: Number(amount || owed), method, paid: g.paid })); setAmount(""); }, "Payment recorded"); }}>
             <Field label="Amount received"><input type="number" min={0.01} max={owed} step="0.01" inputMode="decimal" placeholder={String(owed)} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             <MethodField value={method} onChange={setMethod} />
@@ -354,8 +355,10 @@ function Panel({ g, ev, mail, admin, onClose, onChange, reload, onTick }: {
           <dt>Phone</dt><dd>{g.phone ? <a href={`tel:${g.phone.replace(/[^+\d]/g, "")}`}>{g.phone}</a> : "None"}</dd><dt>Email</dt><dd>{g.email ?? "None"}</dd>{g.notes && <><dt>Notes</dt><dd className="ev-pre">{g.notes}</dd></>}</dl>}
       </section>
       {g.call && <CallNotes call={g.call} ev={ev} />}
-      {admin && (g.removed_at ? <button className="btn btn-md btn-soft btn-block" onClick={() => run("back", async () => { await api("POST", `/guests/${g.id}/restore`, {}); reload(); }, "Guest restored")}>Put back on the guest list</button>
-        : <button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund. It leaves the totals and moves to Not coming on the Payments page.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
+      {g.kept_files.length > 0 && <section className="ev-box"><h3>Files</h3>
+        {g.kept_files.map((x) => <div key={x.id} className="ev-line small"><span>{x.label}<small><a href={fileUrl(x)} target="_blank" rel="noreferrer">{x.name}</a></small></span>
+          <button className="linklike" onClick={() => confirm(`Remove ${x.name}? It can't be brought back.`) && run("file", async () => onChange(await api<Guest>("DELETE", `/guests/${g.id}/files/${x.id}`)), "File removed")}>Remove</button></div>)}</section>}
+      {admin && !g.removed_at && (<button className="btn btn-md btn-danger btn-block" onClick={() => confirm(`Remove ${g.name}? Their pass stops working and their seat opens up.${g.paid ? ` They have paid ${lkr(g.paid)}, so remember any refund. It leaves the totals and moves to Not coming on the Payments page.` : ""}`) && run("rm", async () => { await api("POST", `/guests/${g.id}/remove`, {}); reload(); }, "Guest removed")}>Remove from guest list</button>)}
     </Modal>
   );
 }

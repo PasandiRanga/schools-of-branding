@@ -66,6 +66,7 @@ const GUEST = `g.id, g.event_id, g.number, g.code, g.name, g.email, g.phone, g.n
   coalesce((select sum(amount) from payments where guest_id = g.id and refunded_at is not null), 0)::float8 refunded, g.source, g.checked_in_at, g.pass_status, g.pass_sent_at, g.removed_at, g.created_at,
   coalesce((select name from users where id = g.added_by), g.added_by_name) added_by,
   coalesce((select name from users where id = g.checked_in_by), g.checked_in_by_name) checked_in_by,
+  (select coalesce(json_agg(json_build_object('id', f.id, 'name', f.name, 'type', f.type, 'label', f.label) order by f.created_at), '[]') from call_files f where f.guest_id = g.id) kept_files,
   (select json_build_object('id', k.id, 'interest', k.interest, 'in_group', k.in_group, 'last_call', k.last_call::text, 'extra', k.extra, 'files', ${FILES}) from calls k where k.guest_id = g.id) as call`;
 // Door staff see only what they need to let someone in.
 const DOOR = `g.id, g.number, g.code, g.name, g.price::float8 price, ${PAID} paid, g.checked_in_at, g.removed_at`;
@@ -400,29 +401,71 @@ async function addGuests(c: Ctx, event: Row, list: Row[], source: "added" | "imp
          checked_in_at, checked_in_by, checked_in_by_name)
        select e.id, e.base + r.i + 1, r.code, r.name, r.email, r.phone, r.notes, r.price, $5::text, $6::uuid, $7::text,
          case when $5 = 'walkin' then now() end, case when $5 = 'walkin' then $6::uuid end, case when $5 = 'walkin' then $7::text end
-       from r, e returning id, code),
+       from r, e returning id, code, number),
      p as (
        insert into payments (guest_id, amount, method, taken_by)
        select g.id, r.paid, r.method, $6::uuid from g join r using (code) where r.paid > 0),
      l as (update calls set guest_id = g.id from g where calls.id = $8::uuid)
-     select id from g`,
+     select id, number from g order by number`,
     [event.id, JSON.stringify(rows), rows.length, force, source, c.user.id, c.user.name, callId]);
   if (!added.length && callId && !(await one(`select 1 from calls where id = $1 and guest_id is null`, [callId])))
     throw new HttpError(409, "Someone else just added this person to the guest list.");
   if (!added.length) throw new HttpError(409, `This event is full (${event.capacity} seats).`, { full: true });
   return added;
 }
+const isId = (v: unknown): v is string => typeof v === "string" && new RegExp(`^${UUID}$`).test(v);
+/** Someone with the same name and the same number or email is the same person, so the two lists are joined by themselves.
+    With only the contact in common the team is asked (see `withTwins`), since families share a number. `same` is a person on the call
+    list the team has already said yes to. Someone whose guest was removed can be joined to their new place on the guest list. */
+async function connect(eventId: string, only: { guests?: string[]; calls?: string[] }, same: string | null = null) {
+  const name = (s: string) => `lower(btrim(regexp_replace(${s}, '\\s+', ' ', 'g')))`;
+  const digits = (s: string) => `right(regexp_replace(coalesce(${s}, ''), '\\D', '', 'g'), 9)`;
+  await q(
+    `with k as (
+       select k.id, k.guest_id old, k.created_at, coalesce(o.name, k.name) as name, case when o.id is null then k.phone else o.phone end phone,
+         case when o.id is null then k.email else o.email end email, case when o.id is null then k.remark else o.notes end remark
+       from calls k left join guests o on o.id = k.guest_id
+       where k.event_id = $1 and (o.id is null or o.removed_at is not null) and ($3::uuid[] is null or k.id = any($3::uuid[]))),
+     g as (
+       select * from guests g where g.event_id = $1 and g.removed_at is null and ($2::uuid[] is null or g.id = any($2::uuid[]))
+         and not exists (select 1 from calls x where x.guest_id = g.id)),
+     m as (
+       select k.id kid, k.old, g.id gid, k.phone, k.email, k.remark, row_number() over (partition by k.id order by g.number) a,
+         row_number() over (partition by g.id order by (k.id is not distinct from $4::uuid) desc, k.old is not null, k.created_at) b
+       from k join g on k.id = $4::uuid or (${name("k.name")} = ${name("g.name")}
+         and ((length(${digits("k.phone")}) = 9 and ${digits("k.phone")} = ${digits("g.phone")}) or lower(k.email) = lower(g.email)))
+       where char_length(coalesce(g.notes, '')) + char_length(coalesce(k.remark, '')) < ${NOTES}),
+     l as (update calls c set guest_id = m.gid from m where c.id = m.kid and m.a = 1 and m.b = 1 and c.guest_id is not distinct from m.old
+       returning m.gid, m.phone, m.email, m.remark)
+     update guests g set phone = coalesce(g.phone, l.phone), email = coalesce(g.email, l.email),
+       notes = case when l.remark is null or position(l.remark in coalesce(g.notes, '')) > 0 then g.notes else concat_ws(E'\\n', g.notes, l.remark) end
+     from l where g.id = l.gid`,
+    [eventId, only.guests ?? null, only.calls ?? null, same]);
+}
+/** Puts a removed guest back with the same number, pass and payments. */
+async function putBack(id: string, event: Row, force: boolean) {
+  const r = await one(
+    `with e as (update events set guest_seq = guest_seq where id = $2
+         and ($3 or capacity is null or (select count(*) from guests where event_id = $2 and removed_at is null) < capacity) returning id)
+     update guests set removed_at = null where id = $1 and removed_at is not null and exists (select 1 from e) returning id`, [id, event.id, force]);
+  if (!r && (await one(`select 1 from guests where id = $1 and removed_at is not null`, [id])))
+    throw new HttpError(409, `This event is full (${event.capacity} seats).`, { full: true });
+}
 on("POST", "/events/:id/guests", "team", async (c) => {
   const e = await eventFor(c, c.p[0]);
   const list = c.body.guests;
   if (!Array.isArray(list) || !list.length) throw bad("Add at least one guest.");
   if (list.length > 500) throw bad("Import up to 500 guests at a time.");
-  return addGuests(c, e, list, c.body.source === "import" ? "import" : "added", Boolean(c.body.force));
+  const added = await addGuests(c, e, list, c.body.source === "import" ? "import" : "added", Boolean(c.body.force));
+  const same = list.length === 1 && isId(c.body.call) ? c.body.call : null; // the person on the call list they were told is the same
+  await connect(e.id, { guests: added.map((g) => g.id) }, same);
+  return added;
 });
 on("POST", "/events/:id/walkin", "user", async (c) => {
   const e = await eventFor(c, c.p[0]);
   if (e.status !== "cancelled" && doorDay(e) !== "open") throw new HttpError(409, doorSay(e)); // a walk in is checked in at once
   const [g] = await addGuests(c, e, [c.body], "walkin", Boolean(c.body.force));
+  await connect(e.id, { guests: [g.id] });
   return { verdict: "in", guest: await one(`select ${DOOR} from guests g where g.id = $1`, [g.id]) };
 });
 on("PUT", "/guests/:id", "team", async (c) => {
@@ -443,9 +486,10 @@ on("POST", "/guests/:id/remove", "admin", async (c) => {
   await q(`update guests set removed_at = now() where id = $1`, [g.id]);
   return { ok: true };
 });
-on("POST", "/guests/:id/restore", "admin", async (c) => {
+// The team may put someone back, just as they may add a guest. Only admins remove them.
+on("POST", "/guests/:id/restore", "team", async (c) => {
   const g = await guestFor(c, c.p[0]);
-  await q(`update guests set removed_at = null where id = $1`, [g.id]);
+  await putBack(g.id, await eventFor(c, g.event_id), Boolean(c.body.force));
   return { ok: true };
 });
 on("GET", "/guests/:id/payments", "team", async (c) => {
@@ -457,6 +501,8 @@ on("POST", "/guests/:id/payment", "user", async (c) => {
   const g = await guestFor(c, c.p[0]);
   const amount = money(c.body.amount, "Amount");
   if (amount <= 0) throw bad("Enter the amount received.");
+  if (g.removed_at) throw new HttpError(409, `${g.name} was removed from the guest list. Put them back first, then record the payment.`);
+  if ((await eventFor(c, g.event_id)).status === "cancelled") throw new HttpError(409, "This event is cancelled, so payments can't be recorded.");
   // `paid` is the total the person was looking at: if it has changed, someone else already recorded a payment.
   const how = method(c.body.method);
   const clash = new HttpError(409, "Someone else just recorded a payment for this guest. Check the new balance.");
@@ -464,7 +510,7 @@ on("POST", "/guests/:id/payment", "user", async (c) => {
   if (g.paid + amount > g.price) throw new HttpError(409, "That's more than the balance.");
   // pay_rev moves on with every payment, so two people pressing the button together can't both record it.
   const r = await one(
-    `with g as (update guests set pay_rev = pay_rev + 1 where id = $1 and pay_rev = $5 returning id)
+    `with g as (update guests set pay_rev = pay_rev + 1 where id = $1 and pay_rev = $5 and removed_at is null returning id)
      insert into payments (guest_id, amount, method, taken_by) select g.id, $2::numeric, $3, $4::uuid from g returning id`,
     [g.id, amount, how, c.user.id, g.pay_rev]);
   if (!r) throw clash;
@@ -475,18 +521,19 @@ on("DELETE", "/payments/:id", "admin", async (c) => {
            update guests set pay_rev = pay_rev + 1 where id in (select guest_id from p)`, [c.p[0]]);
   return { ok: true };
 });
-// Records that a removed guest got their money back. It moves no money itself.
+// Records that a guest who isn't coming got their money back: they were removed, or the event is cancelled. It moves no money itself.
+const NOT_COMING = `(g.removed_at is not null or exists (select 1 from events e where e.id = g.event_id and e.status = 'cancelled'))`;
 on("POST", "/guests/:id/refund", "admin", async (c) => {
   const g = await guestFor(c, c.p[0]);
   const done = await q(`update payments p set refunded_at = now(), refunded_by_name = $2 from guests g
-     where g.id = $1 and p.guest_id = g.id and g.removed_at is not null and p.refunded_at is null returning p.id`, [g.id, c.user.name]);
+     where g.id = $1 and p.guest_id = g.id and ${NOT_COMING} and p.refunded_at is null returning p.id`, [g.id, c.user.name]);
   if (!done.length) throw new HttpError(409, "There is nothing to refund. Someone may have marked it already, or put this guest back on the list.");
   return { ok: true };
 });
 on("DELETE", "/payments/:id/refund", "admin", async (c) => {
   // Once a guest is back on the list they may have paid again, so an old refund stays as it is.
   const r = await one(`update payments p set refunded_at = null, refunded_by_name = null from guests g
-     where p.id = $1 and g.id = p.guest_id and g.removed_at is not null returning p.id`, [c.p[0]]);
+     where p.id = $1 and g.id = p.guest_id and ${NOT_COMING} returning p.id`, [c.p[0]]);
   if (!r) throw new HttpError(409, "This guest is back on the list, so the refund can't be undone.");
   return { ok: true };
 });
@@ -497,10 +544,11 @@ on("GET", "/events/:id/payments", "admin", async (c) =>
      where g.event_id = $1 order by p.at desc`, [c.p[0]]));
 
 /* ---------- call list ---------- */
-// Anyone who is on the guest list too shows the guest's own details.
+// Anyone who is on the guest list too shows the guest's own details. Payments are only ever kept on the guest.
 const shared = (call: string, guest = call) => `case when g.id is null then k.${call} else g.${guest} end as ${call}`;
 const CALL = `k.id, k.event_id, k.guest_id, g.number guest_number, g.removed_at is not null as guest_removed, ${shared("name")}, ${shared("phone")},
   ${shared("email")}, ${shared("remark", "notes")}, k.interest, k.in_group, k.last_call::text last_call, k.extra, ${FILES} files, k.created_at,
+  g.price::float8 price, ${PAID} paid,
   coalesce((select name from users where id = k.added_by), k.added_by_name) added_by`;
 const CALLS = `calls k left join guests g on g.id = k.guest_id`;
 async function callFor(c: Ctx, id: string): Promise<Row> {
@@ -509,6 +557,19 @@ async function callFor(c: Ctx, id: string): Promise<Row> {
   await eventFor(c, k.event_id);
   return k;
 }
+/** Adds `twin` to the people who aren't on the guest list: a guest with the same contact who isn't connected to anyone yet. */
+async function withTwins(eventId: string, rows: Row[]) {
+  const open = rows.filter((k) => !k.guest_id || k.guest_removed);
+  if (!open.length) return rows;
+  const nine = (s: unknown) => { const d = String(s ?? "").replace(/\D/g, "").slice(-9); return d.length === 9 ? d : null; };
+  const by = new Map<string, Row>();
+  for (const g of await q(`select id, name, number, phone, email from guests g where event_id = $1 and removed_at is null and not exists (select 1 from calls k where k.guest_id = g.id) order by number desc`, [eventId]))
+    for (const key of [nine(g.phone), g.email?.toLowerCase()]) if (key) by.set(key, { id: g.id, name: g.name, number: g.number, taken: false });
+  for (const k of open) k.twin = by.get(nine(k.phone) ?? "") ?? by.get(k.email?.toLowerCase() ?? "") ?? null;
+  return rows;
+}
+/** The person as the page shows them, after a change. */
+const callNow = async (c: Ctx, id: string) => { const k = await callFor(c, id); return (await withTwins(k.event_id, [k]))[0]; };
 function callInput(b: Row) {
   const name = str(b.name, 120, "Name");
   if (!name) throw bad("Enter the person's name.");
@@ -531,7 +592,7 @@ function extraInput(e: Row, sent: unknown) {
 }
 on("GET", "/events/:id/calls", "team", async (c) => {
   await eventFor(c, c.p[0]);
-  return q(`select ${CALL} from ${CALLS} where k.event_id = $1 order by k.created_at desc`, [c.p[0]]);
+  return withTwins(c.p[0], await q(`select ${CALL} from ${CALLS} where k.event_id = $1 order by k.created_at desc`, [c.p[0]]));
 });
 on("POST", "/events/:id/calls", "team", async (c) => {
   const e = await eventFor(c, c.p[0]);
@@ -539,9 +600,11 @@ on("POST", "/events/:id/calls", "team", async (c) => {
   if (!v.phone) throw bad("Enter their contact number.");
   const r = (await one(`insert into calls (event_id, name, phone, email, remark, interest, in_group, last_call, added_by, added_by_name, extra)
     values ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,jsonb_strip_nulls($11::jsonb)) returning id`, [e.id, v.name, v.phone, v.email, v.remark, v.interest, v.in_group, v.last_call, c.user.id, c.user.name, extraInput(e, c.body.extra)]))!;
-  return callFor(c, r.id);
+  await connect(e.id, { calls: [r.id] }); // they may be a guest already
+  return callNow(c, r.id);
 });
-/** Adds everyone from a sheet in one step, so it's all of them or none. They keep the order of the sheet. */
+/** Adds everyone from a sheet in one step, so it's all of them or none. They keep the order of the sheet.
+    Whoever has paid is added to the guest list with that payment, because payments are only kept there. */
 on("POST", "/events/:id/calls/import", "team", async (c) => {
   const e = await eventFor(c, c.p[0]);
   const list = c.body.calls;
@@ -551,14 +614,29 @@ on("POST", "/events/:id/calls/import", "team", async (c) => {
     try {
       const v = callInput(x ?? {});
       if (!v.phone) throw bad("Enter their contact number.");
-      return { i, ...v, extra: JSON.parse(extraInput(e, x.extra)) };
+      const paid = money(x.paid, "Amount paid");
+      if (paid > e.price) throw bad(`The amount paid can't be more than the price (${e.price}).`);
+      return { i, ...v, extra: JSON.parse(extraInput(e, x.extra)), paid, method: paid > 0 ? method(x.method) : null, line: x.line, guest: null as string | null };
     } catch (err) { throw err instanceof HttpError ? rowError(x, i, err) : err; }
   });
-  const added = await q(`insert into calls (event_id, name, phone, email, remark, interest, in_group, last_call, extra, added_by, added_by_name, created_at)
-    select $1::uuid, r.name, r.phone, r.email, r.remark, r.interest, r.in_group, r.last_call, jsonb_strip_nulls(r.extra), $3::uuid, $4::text, now() - r.i * interval '1 millisecond'
-    from jsonb_to_recordset($2::jsonb) as r(i int, name text, phone text, email text, remark text, interest text, in_group boolean, last_call date, extra jsonb) returning id`,
-    [e.id, JSON.stringify(rows), c.user.id, c.user.name]);
-  return { added: added.length };
+  // A payment of someone who is a guest already could be one that was recorded before, so it's left to the team.
+  const guests = await q(`select phone, email from guests where event_id = $1 and removed_at is null`, [e.id]);
+  const nine = (s?: string | null) => (s ?? "").replace(/\D/g, "").slice(-9);
+  const known = new Set(guests.flatMap((g) => [nine(g.phone), g.email?.toLowerCase()]).filter(Boolean));
+  const paying = rows.filter((r) => r.paid > 0);
+  const already = paying.filter((r) => known.has(nine(r.phone)) || (r.email && known.has(r.email)));
+  const fresh = paying.filter((r) => !already.includes(r));
+  const made = fresh.length ? await addGuests(c, e, fresh.map((r) => ({ name: r.name, phone: r.phone, email: r.email, notes: r.remark, paid: r.paid, method: r.method, line: r.line })), "import", Boolean(c.body.force)) : [];
+  made.forEach((g, i) => { fresh[i].guest = g.id; });
+  const added = await q(`insert into calls (event_id, guest_id, name, phone, email, remark, interest, in_group, last_call, extra, added_by, added_by_name, created_at)
+    select $1::uuid, r.guest, r.name, r.phone, r.email, r.remark, r.interest, r.in_group, r.last_call, jsonb_strip_nulls(r.extra), $3::uuid, $4::text, now() - r.i * interval '1 millisecond'
+    from jsonb_to_recordset($2::jsonb) as r(i int, guest uuid, name text, phone text, email text, remark text, interest text, in_group boolean, last_call date, extra jsonb) returning id`,
+    [e.id, JSON.stringify(rows), c.user.id, c.user.name]).catch(async (err) => {
+    if (made.length) await q(`delete from guests where id = any($1::uuid[])`, [made.map((g) => g.id)]); // all of them or none
+    throw err;
+  });
+  await connect(e.id, { calls: added.map((k) => k.id) });
+  return { added: added.length, guests: made.length, unpaid: already.map((r) => r.name) };
 });
 /** Only what was changed is sent. The details shared with the guest list are saved on the guest, in the same step. */
 on("PUT", "/calls/:id", "team", async (c) => {
@@ -572,7 +650,7 @@ on("PUT", "/calls/:id", "team", async (c) => {
      update calls set name = $2, phone = $3, email = $4, remark = $5, interest = $6, in_group = $7, last_call = $8::date,
        extra = jsonb_strip_nulls(extra || $9::jsonb) where id = $1`,
     [k.id, v.name, v.phone, v.email, v.remark, v.interest, v.in_group, v.last_call, extra]);
-  return callFor(c, k.id);
+  return callNow(c, k.id);
 });
 /** What a file really is, from its first bytes. Its name could say anything. */
 const fileType = (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.subarray(0, 8).toString("latin1") === "\x89PNG\r\n\x1a\n" ? "image/png"
@@ -592,15 +670,15 @@ on("POST", "/calls/:id/files", "team", async (c) => {
   await q(`insert into call_files (call_id, field, name, type, data, added_by_name) values ($1, $2, $3, $4, decode($5, 'base64'), $6)
     on conflict (call_id, field) do update set id = excluded.id, name = excluded.name, type = excluded.type, data = excluded.data, added_by_name = excluded.added_by_name, created_at = now()`,
     [k.id, f.id, name, type, b.toString("base64"), c.user.name]);
-  return callFor(c, k.id);
+  return callNow(c, k.id);
 });
 on("DELETE", "/calls/:id/files/:t", "team", async (c) => {
   const k = await callFor(c, c.p[0]);
   await q(`delete from call_files where call_id = $1 and field = $2`, [k.id, c.p[1]]);
-  return callFor(c, k.id);
+  return callNow(c, k.id);
 });
 on("GET", "/call-files/:id", "team", async (c) => {
-  const f = await one(`select f.name, f.type, encode(f.data, 'base64') d, k.event_id from call_files f join calls k on k.id = f.call_id where f.id = $1`, [c.p[0]]);
+  const f = await one(`select f.name, f.type, encode(f.data, 'base64') d, coalesce(k.event_id, g.event_id) event_id from call_files f left join calls k on k.id = f.call_id left join guests g on g.id = f.guest_id where f.id = $1`, [c.p[0]]);
   if (!f) throw new HttpError(404, "This file was removed or replaced.");
   await eventFor(c, f.event_id);
   return new Response(new Uint8Array(Buffer.from(f.d, "base64")), {
@@ -608,16 +686,26 @@ on("GET", "/call-files/:id", "team", async (c) => {
       "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" },
   });
 });
-/** Takes them off the call list only. A guest stays a guest. */
+/** Takes away a file a guest kept from the call list. */
+on("DELETE", "/guests/:id/files/:id", "team", async (c) => {
+  const g = await guestFor(c, c.p[0]);
+  await q(`delete from call_files where guest_id = $1 and id = $2`, [g.id, c.p[1]]);
+  return guestFor(c, g.id);
+});
+/** Takes them off the call list only. A guest stays a guest, and keeps their files. */
 on("DELETE", "/calls/:id", "team", async (c) => {
   const k = await callFor(c, c.p[0]);
+  if (k.guest_id) {
+    const names = Object.fromEntries(fieldsOf(await eventFor(c, k.event_id) as Parameters<typeof fieldsOf>[0]).map((f) => [f.id, f.label]));
+    await q(`update call_files set guest_id = $2, call_id = null, label = coalesce($3::jsonb ->> field, 'File') where call_id = $1`, [k.id, k.guest_id, JSON.stringify(names)]);
+  }
   await q(`delete from calls where id = $1`, [k.id]);
   return { ok: true };
 });
-/** Adds them to the guest list, or connects them to a guest who is already there with the same contact (`link`). */
+/** Adds them to the guest list, puts them back if they were removed, or connects them to a guest who is already there with the same contact (`link`). */
 on("POST", "/calls/:id/guest", "team", async (c) => {
   const k = await callFor(c, c.p[0]);
-  if (k.guest_id) return k;
+  if (k.guest_id && !k.guest_removed) return k;
   const e = await eventFor(c, k.event_id);
   if (c.body.link) {
     const g = new RegExp(`^${UUID}$`).test(String(c.body.link)) && await one(`select ${GUEST} from guests g where g.id = $1 and g.event_id = $2 and g.removed_at is null`, [c.body.link, e.id]);
@@ -625,18 +713,23 @@ on("POST", "/calls/:id/guest", "team", async (c) => {
     if (g.call) throw new HttpError(409, `${g.name} is already connected to another person on the call list.`);
     const notes = [...new Set([g.notes, k.remark].filter(Boolean))].join("\n");
     if (notes.length > NOTES) throw bad("The guest's notes and this remark are too long together. Shorten one of them first.");
-    await q(`with l as (update calls set guest_id = $2 where id = $1 and guest_id is null returning id)
+    await q(`with l as (update calls set guest_id = $2 where id = $1 and guest_id is not distinct from $6::uuid returning id)
        update guests set phone = coalesce(phone, $3), email = coalesce(email, $4), notes = $5 where id = $2 and exists (select 1 from l)`,
-      [k.id, g.id, k.phone, k.email, notes || null]);
-    return callFor(c, k.id);
+      [k.id, g.id, k.phone, k.email, notes || null, k.guest_id]);
+    return callNow(c, k.id);
   }
   if (!c.body.anyway) {
     const twin = await one(`select id, name, number, exists (select 1 from calls where guest_id = guests.id) taken from guests where event_id = $1 and removed_at is null and (email = $2
       or (length($3) = 9 and right(regexp_replace(phone, '\\D', '', 'g'), 9) = $3)) order by taken, number limit 1`, [e.id, k.email, (k.phone ?? "").replace(/\D/g, "").slice(-9)]);
     if (twin) throw new HttpError(409, `${twin.name} (No. ${String(twin.number).padStart(3, "0")}) is already on the guest list with the same contact.`, { twin });
   }
-  await addGuests(c, e, [{ name: k.name, email: k.email, phone: k.phone, notes: k.remark }], "added", Boolean(c.body.force), k.id);
-  return callFor(c, k.id);
+  if (k.guest_id) {
+    if (e.status === "cancelled") throw new HttpError(409, "This event is cancelled.");
+    await putBack(k.guest_id, e, Boolean(c.body.force));
+    return callNow(c, k.id);
+  }
+  await addGuests(c, e, [{ name: k.name, email: k.email, phone: k.phone, notes: k.remark, paid: c.body.paid, method: c.body.method }], "added", Boolean(c.body.force), k.id);
+  return callNow(c, k.id);
 });
 
 /* ---------- emails to guests ---------- */

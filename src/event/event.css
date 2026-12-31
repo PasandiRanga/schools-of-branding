@@ -169,12 +169,22 @@ button.ev-tick:hover i { color: var(--blue); border-color: var(--blue); }
 .ev-now:hover { color: #fff; background: var(--blue); }
 input:focus ~ .ev-now { display: none; }
 .ev-plus { position: absolute; top: 14px; left: 11px; color: var(--blue); pointer-events: none; }
+/* the payment is the guest's own, so it is pressed to add to it instead of typed over */
+.ev-paycell { display: flex; align-items: center; width: 100%; min-height: var(--cell); padding: 5px 12px; font: inherit; font-size: var(--text-md); line-height: 1.35; text-align: left; color: var(--ink); background: none; border: 0; }
+.ev-paycell small { display: block; font-size: var(--text-xs); color: var(--ink-soft); }
+.ev-paycell .ev-due { font-weight: 600; color: var(--red-ink); }
+.ev-paycell__add { display: flex; align-items: center; gap: .4rem; color: var(--ink-faint); }
+:is(button, a).ev-paycell:hover, .ev-paycell:hover .ev-paycell__add { color: var(--blue-ink); }
+:is(button, a).ev-paycell:hover { background: var(--blue-100); }
+.ev-paycell:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 /* the guest list column says one thing: already a guest, or a button to make them one */
 .ev-onlist { display: flex; align-items: center; gap: .45rem; width: 100%; min-height: var(--h-sm); padding: 0 .7rem; font: inherit; font-size: var(--text-sm); font-weight: 700; white-space: nowrap; border-radius: var(--r-xs); }
 .ev-onlist { color: var(--green-ink); }
 .ev-onlist svg { flex: none; }
 .ev-onlist.is-off { color: var(--ink-soft); font-weight: 500; }
 .ev-onlist:hover { text-decoration: underline; }
+.ev-guestact { display: grid; gap: 2px; width: 100%; }
+.alert .checkbox { margin: .4rem 0 0; }
 .ev-grid .is-del .icon-btn { color: var(--ink-faint); }
 .ev-grid .is-del .icon-btn:hover { color: var(--red); background: var(--red-100); }
 @media (min-width: 761px) {
@@ -213,6 +223,7 @@ input:focus ~ .ev-now { display: none; }
   .ev-grid :is(.is-remark, .is-long) { min-width: 9.5rem; }
   .ev-grid :is(.is-last_call, .is-date) { min-width: 8.4rem; }
   .ev-grid .is-in_group { min-width: 7rem; }
+  .ev-grid .is-pay { min-width: 10rem; }
   .ev-grid .is-yesno { min-width: 6.6rem; }
   .ev-grid :is(.is-text, .is-select, .is-number) { min-width: 9rem; }
   .ev-grid td.is-by { min-width: 7.5rem; padding: 11px 12px; font-size: var(--text-sm); line-height: 22px; color: var(--ink-soft); }
@@ -243,6 +254,8 @@ input:focus ~ .ev-now { display: none; }
   .ev-call { top: 4px; right: 6px; width: 38px; height: 38px; background: var(--blue-100); }
   .ev-cell > input:is([type="tel"], [type="url"]) { padding-right: 50px; }
   .ev-file button { width: 40px; height: 40px; }
+  .ev-paycell { flex: 1; min-width: 0; font-size: var(--text-base); }
+  .ev-grid td.is-pay::before { align-self: center; }
   .ev-grid td.is-name { border-top: 0; background: var(--sky-100); }
   .ev-grid td.is-name::before { display: none; }
   .ev-grid td.is-name textarea { padding-inline: 14px 50px; font-size: var(--text-lg); font-weight: 700; }
@@ -489,7 +502,7 @@ input:focus ~ .ev-now { display: none; }
 .ev-foot { display: flex; justify-content: flex-end; gap: .7rem; margin-top: 1.1rem; }
 .ev-pay { margin: 0 0 1.1rem; padding: 0; border: 0; }
 .ev-pay legend { margin-bottom: .4rem; font-size: var(--text-md); font-weight: 600; }
-.ev-seg { display: grid; grid-template-columns: repeat(4, auto); gap: .3rem; padding: .3rem; margin-bottom: .9rem; background: var(--paper-2); border-radius: var(--r-md); }
+.ev-seg { display: grid; grid-auto-flow: column; gap: .3rem; padding: .3rem; margin-bottom: .9rem; background: var(--paper-2); border-radius: var(--r-md); }
 .ev-seg input { position: absolute; opacity: 0; }
 .ev-seg span { display: grid; place-items: center; min-height: var(--h-md); padding: .2rem .5rem; font-size: var(--text-md); font-weight: 700; text-align: center; border-radius: var(--r-sm); cursor: pointer; }
 .ev-seg input:checked + span { background: var(--blue); color: #fff; }
@@ -619,7 +632,8 @@ input:focus ~ .ev-now { display: none; }
   .ev-stat--big b { font-size: var(--text-4xl); }
   .ev-hero { flex-direction: column; }
   .ev-times { flex-wrap: wrap; }
-  .ev-seg { grid-template-columns: 1fr 1fr; }
+  .ev-seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .ev-seg label:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .ev-modal:not(.ev-modal--side) { width: 100vw; max-width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
   .ev-modal header { padding: 1.1rem .8rem .6rem 1.1rem; }
   .ev-modal__body { padding: .3rem 1.1rem 1.2rem; }

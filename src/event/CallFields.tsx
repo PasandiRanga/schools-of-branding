@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, PhoneCall, Plus, X } from "lucide-react";
 import { BUILT_IN, isBuiltIn, isFile, MAX_FIELDS, TYPE_GROUPS, TYPES, type CallField, type FieldType } from "../../server/callfields";
 
+/** A field that looks like it is meant for payments. The call list already has a real column for them. */
+const isMoney = (f: CallField) => !isFile(f) && /\b(paid|pay|payments?|balance|advance|deposit)\b/i.test(f.label);
 const newId = () => `f_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("")}`;
 const sameAsUsual = (list: CallField[]) => { const on = list.filter((f) => f.on); return on.length === BUILT_IN.length && on.every((f, i) => f.id === BUILT_IN[i].id); };
 
@@ -22,7 +24,7 @@ export default function CallFields({ value, saved, used, onChange }: { value: Ca
   return (
     <div className="ev-new__box ev-fields" id="call-fields">
       <div className="ev-new__line"><PhoneCall size={19} /><b>What the team notes on each call</b></div>
-      <small className="muted">Name and contact number are always there. Add, remove or reorder the rest for this event. A field's type can change until someone has filled it in.</small>
+      <small className="muted">Name and contact number are always there, and so is Payment when the event has a price. Add, remove or reorder the rest for this event. A field's type can change until someone has filled it in.</small>
       <ul>
         {on.map((f, i) => (
           <li key={f.id}>
@@ -34,6 +36,7 @@ export default function CallFields({ value, saved, used, onChange }: { value: Ca
                     {TYPE_GROUPS.map(([group, list]) => <optgroup key={group} label={group}>{list.map((t) => <option key={t} value={t}>{TYPES[t]}</option>)}</optgroup>)}
                   </select>)}
                 {f.type === "select" && <textarea rows={3} aria-label={`Choices for ${f.label || "the new field"}`} placeholder={"One choice per line\nMorning\nEvening"} value={(f.options ?? []).join("\n")} onChange={(e) => change(f.id, { options: e.target.value.split("\n") })} />}
+                {isMoney(f) && <small>Only a note. Real payments go in the Payment column, which the guest list shares, so you can remove this field.</small>}
                 {isFile(f) && !locked(f) && <small>{f.type === "image" ? "One image for each person." : `One ${f.type === "pdf" ? "PDF" : "image or PDF"} for each person. A PDF can be up to 3 MB.`} Only admins and team members can open it.</small>}
               </>}
             </div>

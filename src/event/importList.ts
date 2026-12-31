@@ -90,15 +90,16 @@ export function guess(rows: string[][], head: number, targets: Target[]): string
   const width = Math.max(...rows.map((r) => r.length));
   const map = Array<string>(width).fill("");
   const used = new Set<string>();
+  const body = rows.slice(head + 1, head + 41);
+  const mostly = (i: number, ok: (s: string) => boolean) => { const v = body.map((r) => r[i]).filter(Boolean); return v.length > 0 && v.filter(ok).length > v.length / 2; };
   if (head >= 0) for (let i = 0; i < width; i++) {
     const title = rows[head][i] ?? "";
     const id = byTitle(title, targets);
+    if (id === "paid" && !mostly(i, (s) => /^\d+(\.\d+)?$/.test(MONEY(s)))) continue; // "Part paid" is not an amount
     // First and last name belong together, and a second phone column fills the gaps of the first. Anything else is used once.
     if (id && (!used.has(id) || id === "phone" || (id === "name" && PART.test(plain(title))))) { map[i] = id; used.add(id); }
   }
   // What the titles didn't tell is worked out from what is in the columns.
-  const body = rows.slice(head + 1, head + 41);
-  const mostly = (i: number, ok: (s: string) => boolean) => { const v = body.map((r) => r[i]).filter(Boolean); return v.length > 0 && v.filter(ok).length > v.length / 2; };
   const tests: [string, (s: string) => boolean][] = [["email", isEmail], ["phone", (s) => isPhone(tidyPhone(s).first)], ["name", (s) => /^\p{L}[^\d@]*$/u.test(s) && s.length > 2 && s.length < 80]];
   for (const [id, ok] of tests) {
     if (used.has(id) || !targets.some((t) => t.id === id)) continue;

@@ -214,4 +214,10 @@ export const MIGRATIONS: string[][] = [
     // Money given back to a guest who was removed. The payment stays on record but no longer counts as paid.
     `alter table payments add column if not exists refunded_at timestamptz, add column if not exists refunded_by_name text`,
   ],
+  [
+    // A guest keeps their files (a payment slip, for example) when they are taken off the call list. `label` is the name the field had.
+    `alter table call_files alter column call_id drop not null, add column if not exists guest_id uuid references guests (id) on delete cascade,
+       add column if not exists label text, add constraint call_files_owner check (call_id is not null or guest_id is not null)`,
+    `create index if not exists call_files_guest_idx on call_files (guest_id) where guest_id is not null`,
+  ],
 ];
